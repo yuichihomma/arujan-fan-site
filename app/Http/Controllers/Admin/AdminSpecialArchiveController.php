@@ -209,7 +209,15 @@ class AdminSpecialArchiveController extends Controller
 
         $timezone = config('app.timezone', 'Asia/Tokyo');
         $eventDayStart = Carbon::parse($section->onedayarchive->event_date, $timezone)->startOfDay();
-        $existingMemberIds = $section->members()->pluck('members.id')->all();
+
+        // 除外するのは既にURLが確定済みのメンバーだけにする。「要確認」でURL未確定のまま
+        // 登録済みのメンバーまで除外すると、この動画から再照合してURLを見つけるチャンスが
+        // 永久に無くなってしまう（syncWithoutDetachingは既存行のpivotも更新するため、
+        // 再照合できればneeds_reviewの解消・URL補完がそのまま反映される）。
+        $existingMemberIds = $section->members
+            ->filter(fn (Member $member) => !empty($member->pivot->video_url))
+            ->pluck('id')
+            ->all();
 
         $result = $service->extractParticipantsFromVideoUrl(
             $validated['video_url'],

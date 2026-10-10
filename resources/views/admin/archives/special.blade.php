@@ -459,7 +459,12 @@ document.addEventListener('DOMContentLoaded', function () {
                         member_id: button.dataset.id,
                         video_url: videoUrl,
                         game_genre: genreInput ? genreInput.value.trim() : '',
-                        existing_member_ids: Object.keys(selectedMembers),
+                        // URLが既に確定しているメンバーだけ除外する。「要確認」でURL未確定のまま
+                        // 選択済みのメンバーは、この動画から再照合してURLが見つかれば補完したいため
+                        // 除外対象に含めない（addMembers側で、URL未設定の既存メンバーだけ上書きする）。
+                        existing_member_ids: Object.values(selectedMembers)
+                            .filter(member => member.video_url)
+                            .map(member => member.id),
                     }),
                 })
                     .then(async function (response) {
