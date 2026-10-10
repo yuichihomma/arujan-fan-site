@@ -1073,7 +1073,12 @@ class YoutubeMemberArchiveSyncService
         $cacheKey = 'youtube_api:' . $endpoint . ':' . md5(json_encode($params));
 
         return Cache::remember($cacheKey, now()->addHours(24), function () use ($endpoint, $params) {
-            $response = Http::get("https://www.googleapis.com/youtube/v3/{$endpoint}", $params);
+            // archives:backfill-participants-from-description等、数時間かかるバッチコマンドが
+            // 一時的な通信断（cURL error 28/56等）だけで全体を巻き込んで落ちないよう、
+            // 接続レベルの失敗（タイムアウト・SSL切断等）は自動リトライする。
+            // クォータ超過等のHTTPレベルのエラー（successful()がfalse）はリトライ対象外
+            // （リトライしても解消しないため、従来通り即座に例外を投げる）。
+            $response = Http::retry(3, 2000)->get("https://www.googleapis.com/youtube/v3/{$endpoint}", $params);
 
             if (!$response->successful()) {
                 throw new RuntimeException("Failed to call YouTube API ({$endpoint}): {$response->body()}");
