@@ -192,7 +192,17 @@ class YoutubeMemberArchiveSyncService
                 return array_merge($playlistVideo, $video, [
                     'channel_id' => $channelId,
                 ]);
-            });
+            })
+            // fetchPlaylistVideos側のplaylist_published_atによる絞り込みは$to側の上限を
+            // 見ていない（$fromはページングをどこまで遡るかの目安にしか使っていない）ため、
+            // ここでvideos.list取得後の正確なpublished_at（actualStartTime等）を使って
+            // 改めて$from〜$toの範囲に絞り込む（予約投稿・プレミア公開のズレも考慮済みの値）。
+            ->filter(function (array $video) use ($from, $to) {
+                $publishedAt = $video['published_at'] ?? null;
+
+                return $publishedAt && $publishedAt->between($from, $to);
+            })
+            ->values();
     }
 
     public function fetchVideosByUrls(array $urls): \Illuminate\Support\Collection
