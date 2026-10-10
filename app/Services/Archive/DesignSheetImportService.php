@@ -16,6 +16,13 @@ use RuntimeException;
 class DesignSheetImportService
 {
     /**
+     * 「アルジャン設計書」スプレッドシートにタブを持つレギュラー（メイン）メンバー名。
+     * archives:import-design-sheetのデフォルト対象であると同時に、ParticipantComputationService側でも
+     * 「DB保存済みURLをAPI抜きでそのまま信頼できるメンバー」の判定に使う。
+     */
+    public const MAIN_MEMBER_NAMES = ['ポン酢野郎', '瀬戸あさひ', 'なつぴょん', 'バブルケーキ', 'はてな', 'みさとらん'];
+
+    /**
      * タブの配信枠※列（カンマ区切り、例: "1次会, 2次会"）→ ArchiveSection.section_type の対応。
      */
     private const SECTION_TOKEN_MAP = [

@@ -330,7 +330,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
             tagsBox.innerHTML = membersArray.map(member => `
                 <div class="flex items-center justify-between rounded-lg border border-gray-300 px-3 py-2 text-sm">
-                    <span>${member.name}</span>
+                    <span>
+                        ${member.name}
+                        ${member.reason ? `<span class="mt-0.5 block text-xs font-normal text-gray-400">根拠: ${member.reason}</span>` : ''}
+                    </span>
                     <span class="flex items-center gap-2">
                         <button type="button" class="mark-absent-member text-xs text-orange-600" data-id="${member.id}">
                             急遽不参加
@@ -554,9 +557,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 const existing = selectedMembers[member.id];
 
                 if (!existing) {
-                    selectedMembers[member.id] = { id: String(member.id), name: member.name, video_url: member.video_url || '' };
+                    selectedMembers[member.id] = { id: String(member.id), name: member.name, video_url: member.video_url || '', reason: member.reason || '' };
                 } else if (!existing.video_url && member.video_url) {
                     existing.video_url = member.video_url;
+                    existing.reason = member.reason || existing.reason;
                 }
             });
             renderSelectedMembers();

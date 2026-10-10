@@ -623,8 +623,7 @@ Artisan::command('archives:import-design-sheet
     {--spreadsheet-id=1tTo610JYeHwBKYbvBefL55BxTaCLDGAcvoAZZvCf5c0 : 「アルジャン設計書」スプレッドシートID}
     {--overwrite : Replace existing member archive URLs that differ from the sheet}
     {--dry-run : Show what would be registered without saving}', function (DesignSheetImportService $importService) {
-        $defaultMembers = ['ポン酢野郎', '瀬戸あさひ', 'なつぴょん', 'バブルケーキ', 'はてな', 'みさとらん'];
-        $memberNames = $this->option('member') ?: $defaultMembers;
+        $memberNames = $this->option('member') ?: DesignSheetImportService::MAIN_MEMBER_NAMES;
         $spreadsheetId = $this->option('spreadsheet-id');
         $dryRun = (bool) $this->option('dry-run');
         $overwrite = (bool) $this->option('overwrite');
@@ -843,7 +842,11 @@ Artisan::command('archives:backfill-participants-from-description
                             : '他媒体の登録もないため、サブチャンネルやツイキャス等含め手動確認してください';
                     }
 
-                    $this->warn("{$eventDate} section={$section->id}: {$name} を概要欄で検出しましたが、本人のYouTubeでは確認できませんでした。{$hintText}");
+                    // なぜ本人のYouTubeで裏付けできなかったかを出し分ける（タグ無し/時間帯不一致/候補複数等）。
+                    $diagnosis = $candidateMember ? $syncService->diagnoseSectionVideoForMember($candidateMember, $section) : null;
+                    $reasonText = describeVerificationFailureReason($diagnosis);
+
+                    $this->warn("{$eventDate} section={$section->id}: {$name} を概要欄で検出しましたが、本人のYouTubeでは確認できませんでした（{$reasonText}）。{$hintText}");
                     $skippedNoEvidence++;
                     continue;
                 }
@@ -1846,6 +1849,28 @@ function isYoutubeUrl(?string $url): bool
 
     return str_contains($url, 'youtube.com')
         || str_contains($url, 'youtu.be');
+}
+
+/**
+ * YoutubeMemberArchiveSyncService::diagnoseSectionVideoForMember()が返すreasonコードを、
+ * archives:backfill-participants-from-descriptionのログ表示用の日本語に変換する。
+ */
+function describeVerificationFailureReason(?array $diagnosis): string
+{
+    if (!$diagnosis) {
+        return '判定不可';
+    }
+
+    return match ($diagnosis['reason'] ?? null) {
+        'no_channel' => 'YouTubeチャンネル未登録',
+        'no_upload_that_day' => 'この日YouTubeへの投稿なし',
+        'no_live_archive' => '投稿はあるが生配信アーカイブなし（通常動画/Shortsのみ）',
+        'no_arujan_tag' => '生配信はあるがタイトル・概要欄に「アルジャン」表記なし',
+        'tagged_but_wrong_window' => '「アルジャン」付き配信はあるが時間帯がこの区分と一致しない',
+        'ambiguous' => "候補が{$diagnosis['candidate_count']}件あり一意に特定できず",
+        'unsupported_section' => 'この区分は時間帯未定義のため判定不可',
+        default => '判定不可',
+    };
 }
 
 } // function_exists('extractParticipantNamesFromDescription')

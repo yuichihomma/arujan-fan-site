@@ -27,6 +27,21 @@ use Throwable;
 class ParticipantComputationService
 {
     /**
+     * 参加者を検出した根拠のコード→画面表示用ラベル。
+     * computeForDateの各判定ロジックが$sectionMemberReasonsに書き込む値と対応している。
+     * 複数の根拠が重なった場合は、最初に確定した（＝最も強い）根拠を優先して保持する。
+     */
+    private const REASON_LABELS = [
+        'main_member_saved' => '設計書インポート済みのメインメンバー配信（DB保存済みURLを使用、人力確認済み）',
+        'uploader_with_mention' => '本人のアルジャンタグ付き配信（概要欄に他メンバーの名前を記載）',
+        'text_mention' => '他メンバーの概要欄にこの名前の記載あり',
+        'co_posted' => '同じ時間帯に複数メンバーが独立してアルジャンタグ付き投稿',
+        'carry_over' => '前の区分からの延長配信とみなして計上',
+        'new_stream_no_tag' => 'タグなしの本人新規配信（既に参加確定していたことを起点に判定）',
+        'genre_match' => '同じ時間帯に本人のゲームジャンルが一致',
+    ];
+
+    /**
      * @param PlatformArchiveFetcher[] $fetchers
      */
     public function __construct(
@@ -37,8 +52,13 @@ class ParticipantComputationService
     ) {
     }
 
+    private static function recordReason(array &$sectionMemberReasons, string $type, int $memberId, string $reasonCode): void
+    {
+        $sectionMemberReasons[$type][$memberId] ??= $reasonCode;
+    }
+
     /**
-     * @return array<string, array{genre: ?string, members: array<int, array{id:int, name:string}>}>
+     * @return array<string, array{genre: ?string, members: array<int, array{id:int, name:string, video_url:string, reason:string}>}>
      */
     public function computeForDate(Carbon $eventDayStart): array
     {
@@ -47,11 +67,45 @@ class ParticipantComputationService
         $members = $this->membersWithAnyAccount();
         $allMembers = Member::all();
 
-        $candidates = $this->fetchAllCandidates($members, $eventDayStart, $to);
+        // STEP 1: メインメンバー（「アルジャン設計書」にタブを持つレギュラー陣）は、その日のURLが
+        // 既にDBへ人力確認済みで保存されていれば、YouTubeの全履歴ページングを一切行わず
+        // そのURLの動画情報だけを軽量取得する（videos.listへのバッチ取得1回、ページング無し）。
+        // メインメンバーの投稿がこの日の各区分の開催・ジャンルを確定させる最も信頼できる情報源になる。
+        $mainMemberCandidates = $this->fetchMainMemberSavedCandidates($eventDayStart);
+        $resolvedMainMemberIds = $mainMemberCandidates->pluck('member_id')->unique()->all();
+
+        // STEP 2: 「他メンバーの検索」はメイン以外の全員ではなく、メインの動画タイトル・概要欄に
+        // 名前が出てきたメンバーだけに絞る（＋その日まだ設計書未反映のメインメンバーは無条件で対象にする）。
+        // 検索対象のメンバー数を減らすことがAPIコストの最大の削減ポイントになる一方、
+        // 「どの動画にも名前の記載が一切ない独立投稿」「タイトルのジャンル一致だけで判別するケース」は
+        // この時点で検索対象から外れるため検出できなくなる（取りこぼしは「要確認」として人力確認に回る）。
+        $mentionedMemberIds = $mainMemberCandidates
+            ->flatMap(function (array $row) use ($allMembers) {
+                $text = ($row['title'] ?? '') . ' ' . DescriptionBoilerplateStripper::strip($row['description'] ?? '');
+
+                return $this->nameExtractor->extract($text, $allMembers)->pluck('id');
+            })
+            ->unique()
+            ->all();
+
+        $unresolvedMainMemberIds = $members
+            ->filter(fn (Member $member) => in_array($member->name, DesignSheetImportService::MAIN_MEMBER_NAMES, true))
+            ->reject(fn (Member $member) => in_array($member->id, $resolvedMainMemberIds, true))
+            ->pluck('id')
+            ->all();
+
+        $searchTargetIds = array_unique(array_merge($mentionedMemberIds, $unresolvedMainMemberIds));
+
+        $membersToSearch = $members
+            ->reject(fn (Member $member) => in_array($member->id, $resolvedMainMemberIds, true))
+            ->filter(fn (Member $member) => in_array($member->id, $searchTargetIds, true));
+
+        $candidates = $mainMemberCandidates->merge($this->fetchAllCandidates($membersToSearch, $eventDayStart, $to));
 
         $sectionRows = [];
         $sectionUploaderIds = [];
         $sectionMemberIds = [];
+        $sectionMemberReasons = [];
 
         foreach ($candidates as $row) {
             $publishedAt = $row['published_at'];
@@ -87,14 +141,23 @@ class ParticipantComputationService
             $sectionRows[$primaryType][] = $row;
             $sectionUploaderIds[$primaryType][(int) $row['member_id']] = true;
 
+            // 設計書で人力確認済み（判定=アルジャン）のメインメンバー配信は、他メンバー名の記載や
+            // 同時間帯の複数投稿といった裏付けが無くても、後段のソロ除外ルールの対象にしない。
+            if (!empty($row['verified_main'])) {
+                $sectionMemberIds[$primaryType][(int) $row['member_id']] = true;
+                self::recordReason($sectionMemberReasons, $primaryType, (int) $row['member_id'], 'main_member_saved');
+            }
+
             // 本文に他メンバーの名前が書かれている動画だけを、この時点で参加確定として扱う。
             // 自分の名前しか出てこない動画（＝タイトル・概要欄に「アルジャン」を含むだけの
             // ソロ配信）は、ここでは確定させず後段のクロスアップロード判定に委ねる。
             if ($detectedOthers->isNotEmpty()) {
                 $sectionMemberIds[$primaryType][(int) $row['member_id']] = true;
+                self::recordReason($sectionMemberReasons, $primaryType, (int) $row['member_id'], 'uploader_with_mention');
 
                 foreach ($detectedOthers as $detectedMember) {
                     $sectionMemberIds[$primaryType][$detectedMember->id] = true;
+                    self::recordReason($sectionMemberReasons, $primaryType, $detectedMember->id, 'text_mention');
                 }
             }
         }
@@ -112,6 +175,7 @@ class ParticipantComputationService
             if (count($uploaderIds) >= 2) {
                 foreach ($uploaderIds as $uploaderId) {
                     $sectionMemberIds[$type][$uploaderId] = true;
+                    self::recordReason($sectionMemberReasons, $type, $uploaderId, 'co_posted');
                 }
             }
 
@@ -134,7 +198,11 @@ class ParticipantComputationService
                 $section->section_type => $section->members->pluck('id')->map(fn ($id) => (int) $id)->all(),
             ]);
 
-        $this->addContinuationCandidates($members, $eventDayStart, $to, $savedMemberIdsByType, $sectionMemberIds, $sectionVideos);
+        // メインメンバー（STEP 1で解決済み）は、その日の全区分のURLを既にDBから読み込み済みのため、
+        // 延長配信・タグ無し新規配信の補完探索（fetchUntaggedCandidatesの追加API呼び出し）からは除外する。
+        // 未保存の区分があるとすれば「その区分には出ていない」という設計書側の確定情報であり、
+        // ここで探しに行く必要はない。
+        $this->addContinuationCandidates($membersToSearch, $eventDayStart, $to, $savedMemberIdsByType, $sectionMemberIds, $sectionVideos, $sectionMemberReasons);
 
         $sectionGenres = [];
 
@@ -149,7 +217,7 @@ class ParticipantComputationService
         // そのセクションのジャンルが既に確定している場合に限り、まだ未検出のメンバーについて、
         // 本人のアルジャンタグ無し投稿がその時間帯にあり、かつ同じゲームジャンルと判定できれば、
         // 参加者として追加する（日付・配信時間帯・ゲームタイトルの一致を「本人確認」の代わりに使う）。
-        $this->addTimeWindowGenreMatches($members, $eventDayStart, $sectionGenres, $sectionMemberIds);
+        $this->addTimeWindowGenreMatches($membersToSearch, $eventDayStart, $sectionGenres, $sectionMemberIds, $sectionMemberReasons);
 
         // 「急遽不参加」として確認済みのメンバーは、他メンバーの動画に名前が残っている限り
         // 毎回検出されてしまうため、抽出結果から除外する。
@@ -183,6 +251,7 @@ class ParticipantComputationService
                         'id' => $member->id,
                         'name' => $member->name,
                         'video_url' => $urlsByMemberId[$member->id] ?? '',
+                        'reason' => self::REASON_LABELS[$sectionMemberReasons[$type][$member->id] ?? ''] ?? '',
                     ])
                     ->values()
                     ->all(),
@@ -341,6 +410,7 @@ class ParticipantComputationService
                     'id' => $candidate->id,
                     'name' => $candidate->name,
                     'video_url' => $matchedVideo['url'],
+                    'reason' => '動画の概要欄に記載＋本人の配信で裏付け確認済み',
                 ];
             } else {
                 $unverifiedNames[] = ['id' => $candidate->id, 'name' => $candidate->name];
@@ -497,7 +567,8 @@ class ParticipantComputationService
         Carbon $to,
         Collection $savedMemberIdsByType,
         array &$sectionMemberIds,
-        array &$sectionVideos
+        array &$sectionVideos,
+        array &$sectionMemberReasons
     ): void {
         $types = array_keys(SectionTimeWindows::WINDOWS_MINUTES);
         $allRowsByMember = [];
@@ -597,12 +668,14 @@ class ParticipantComputationService
 
             foreach (array_keys($carryOverIds) as $memberId) {
                 $sectionMemberIds[$type][$memberId] = true;
+                self::recordReason($sectionMemberReasons, $type, $memberId, 'carry_over');
             }
 
             $existingVideoIds = collect($sectionVideos[$type] ?? [])->pluck('video_id')->filter()->all();
 
             foreach ($newStreamRowsByMember as $memberId => $rows) {
                 $sectionMemberIds[$type][$memberId] = true;
+                self::recordReason($sectionMemberReasons, $type, $memberId, 'new_stream_no_tag');
 
                 foreach ($rows as $row) {
                     if (!in_array($row['video_id'] ?? null, $existingVideoIds, true)) {
@@ -671,7 +744,8 @@ class ParticipantComputationService
         Collection $members,
         Carbon $eventDayStart,
         array $sectionGenres,
-        array &$sectionMemberIds
+        array &$sectionMemberIds,
+        array &$sectionMemberReasons
     ): void {
         foreach ($sectionGenres as $type => $genre) {
             // Among Usはアルジャン外の別コミュニティ（例: 「高田村」）でも頻繁にプレイされている
@@ -716,6 +790,7 @@ class ParticipantComputationService
 
                     if ($matched) {
                         $sectionMemberIds[$type][$member->id] = true;
+                        self::recordReason($sectionMemberReasons, $type, $member->id, 'genre_match');
                         break;
                     }
                 }
@@ -779,6 +854,68 @@ class ParticipantComputationService
 
         return str_contains(mb_strtolower($video['title'] ?? ''), '#shorts')
             || ($durationSeconds !== null && $durationSeconds <= 180);
+    }
+
+    /**
+     * メインメンバー（DesignSheetImportService::MAIN_MEMBER_NAMES）のうち、この日付の
+     * アーカイブURLが既にDBへ保存済み（archives:import-design-sheet経由、または人力登録済み）の
+     * 分だけを対象に、その動画情報をYouTube videos.listへのバッチ取得だけで軽量に取得する。
+     * チャンネルのアップロード一覧を遡るページング（fetchAllCandidatesが行う処理）は一切発生しない。
+     * 返す行には他の候補行と区別するため verified_main=true を付与する
+     * （computeForDate側でソロ除外ルールの対象外にするために使う）。
+     * この日のURLが未保存のメインメンバーは対象に含めない（呼び出し側が通常のAPI探索にフォールバックする）。
+     */
+    private function fetchMainMemberSavedCandidates(Carbon $eventDayStart): Collection
+    {
+        $mainMembers = Member::whereIn('name', DesignSheetImportService::MAIN_MEMBER_NAMES)->get();
+
+        if ($mainMembers->isEmpty()) {
+            return collect();
+        }
+
+        // 保存済みURLに&t=120s等の付加パラメータが付いていても一致できるよう、
+        // 生のURL文字列ではなく動画IDをキーにして照合する。
+        $memberIdByVideoId = [];
+        $urls = [];
+
+        ArchiveSection::query()
+            ->whereHas('onedayarchive', fn ($query) => $query->whereDate('event_date', $eventDayStart->toDateString()))
+            ->with(['members' => fn ($query) => $query->whereIn('members.id', $mainMembers->pluck('id'))])
+            ->get()
+            ->each(function (ArchiveSection $section) use (&$memberIdByVideoId, &$urls) {
+                foreach ($section->members as $member) {
+                    $url = $member->pivot->video_url ?? null;
+                    $videoId = $url ? $this->youtubeService->extractYouTubeVideoId($url) : null;
+
+                    if ($videoId) {
+                        $memberIdByVideoId[$videoId] = (int) $member->id;
+                        $urls[] = $url;
+                    }
+                }
+            });
+
+        if (empty($urls)) {
+            return collect();
+        }
+
+        try {
+            $videos = $this->youtubeService->fetchVideosByUrls($urls);
+        } catch (Throwable $exception) {
+            Log::warning('ParticipantComputationService: main member saved URL fetch failed', [
+                'event_date' => $eventDayStart->toDateString(),
+                'error' => $exception->getMessage(),
+            ]);
+
+            return collect();
+        }
+
+        return $videos
+            ->filter(fn (array $video) => isset($memberIdByVideoId[$video['video_id']]))
+            ->map(fn (array $video) => array_merge($video, [
+                'member_id' => $memberIdByVideoId[$video['video_id']],
+                'verified_main' => true,
+            ]))
+            ->values();
     }
 
     private function fetchAllCandidates(Collection $members, Carbon $from, Carbon $to): Collection

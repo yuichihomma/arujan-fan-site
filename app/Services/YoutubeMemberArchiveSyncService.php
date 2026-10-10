@@ -238,6 +238,57 @@ class YoutubeMemberArchiveSyncService
     }
 
     /**
+     * 見つからなかった理由コード一覧（優先度順。複数チャンネルを調べた場合、最も説明力の高いものを採用する）。
+     */
+    private const DIAGNOSIS_REASON_PRIORITY = [
+        'ambiguous',
+        'tagged_but_wrong_window',
+        'no_arujan_tag',
+        'no_live_archive',
+        'no_upload_that_day',
+    ];
+
+    /**
+     * findSectionVideoForMemberと同じ判定を行いつつ、見つからなかった理由（reason）も返す。
+     * archives:backfill-participants-from-descriptionのログで「なぜ裏付けできなかったか」を
+     * 出し分けるために使う（挙動は変えない。通常の参加者追加フローはfindSectionVideoForMemberのまま）。
+     *
+     * @return array{video: ?array, reason: ?string, candidate_count: int}
+     */
+    public function diagnoseSectionVideoForMember(Member $member, ArchiveSection $section): array
+    {
+        $channelIds = $member->youtubeChannelIds();
+        $subChannelId = $this->resolveYoutubeSubChannelId($member);
+        $allChannelIds = array_values(array_unique(array_filter([...$channelIds, $subChannelId])));
+
+        if (empty($allChannelIds)) {
+            return ['video' => null, 'reason' => 'no_channel', 'candidate_count' => 0];
+        }
+
+        $results = [];
+
+        foreach ($allChannelIds as $channelId) {
+            $result = $this->classifyChannelVideosForSection($channelId, $section);
+
+            if ($result['video']) {
+                return $result;
+            }
+
+            $results[] = $result;
+        }
+
+        foreach (self::DIAGNOSIS_REASON_PRIORITY as $reasonCode) {
+            $match = collect($results)->firstWhere('reason', $reasonCode);
+
+            if ($match) {
+                return $match;
+            }
+        }
+
+        return $results[0] ?? ['video' => null, 'reason' => 'no_upload_that_day', 'candidate_count' => 0];
+    }
+
+    /**
      * other_url がYouTube（サブチャンネル等）を指している場合のみチャンネルIDを解決する。
      * Twitch/ツイキャス等、API連携のない媒体はここでは解決できない（呼び出し側で人手確認を促す）。
      */
@@ -258,10 +309,22 @@ class YoutubeMemberArchiveSyncService
 
     private function findSectionVideoForChannel(string $channelId, ArchiveSection $section): ?array
     {
+        return $this->classifyChannelVideosForSection($channelId, $section)['video'];
+    }
+
+    /**
+     * findSectionVideoForChannelの判定ロジックを、各段階（投稿の有無→生配信か→アルジャンタグの有無→
+     * 時間帯の重なり→候補の一意性）に分解し、どの段階で候補が0件になった（または複数件で確定できなかった）
+     * かをreasonとして返す。diagnoseSectionVideoForMember専用のログ原因切り分け用メソッド。
+     *
+     * @return array{video: ?array, reason: ?string, candidate_count: int}
+     */
+    private function classifyChannelVideosForSection(string $channelId, ArchiveSection $section): array
+    {
         $eventDate = $section->onedayarchive?->event_date;
 
         if (!$eventDate || !array_key_exists($section->section_type, SectionTimeWindows::WINDOWS_MINUTES)) {
-            return null;
+            return ['video' => null, 'reason' => 'unsupported_section', 'candidate_count' => 0];
         }
 
         $timezone = config('app.timezone', 'Asia/Tokyo');
@@ -272,13 +335,36 @@ class YoutubeMemberArchiveSyncService
         // は同じ上限の対象外（1日10,000ユニット）なので、アップロード一覧を遡る方式に寄せる。
         // 同じチャンネルへの呼び出しはfetchYoutubeApi側で24時間キャッシュされるため、
         // 同一メンバーを複数日付で検証しても実質1回分のAPI消費で済む。
-        $videos = $this->fetchChannelUploadVideos(
+        $allUploads = $this->fetchChannelUploadVideos(
             $channelId,
             $date->copy()->startOfDay(),
             $date->copy()->endOfDay()
-        )->filter(fn (array $video) => $this->isValidArujanLiveVideo($video));
+        );
 
-        $overlapping = $videos->filter(function (array $video) use ($section, $date) {
+        if ($allUploads->isEmpty()) {
+            return ['video' => null, 'reason' => 'no_upload_that_day', 'candidate_count' => 0];
+        }
+
+        $liveArchives = $allUploads->filter(function (array $video) {
+            $isLive = ($video['is_live_archive'] ?? false) === true;
+            $durationSeconds = $video['duration_seconds'] ?? null;
+            $isShorts = str_contains(mb_strtolower($video['title'] ?? ''), '#shorts')
+                || ($durationSeconds !== null && $durationSeconds <= 180);
+
+            return $isLive && !$isShorts;
+        });
+
+        if ($liveArchives->isEmpty()) {
+            return ['video' => null, 'reason' => 'no_live_archive', 'candidate_count' => 0];
+        }
+
+        $tagged = $liveArchives->filter(fn (array $video) => $this->isArujanTaggedVideo($video));
+
+        if ($tagged->isEmpty()) {
+            return ['video' => null, 'reason' => 'no_arujan_tag', 'candidate_count' => 0];
+        }
+
+        $overlapping = $tagged->filter(function (array $video) use ($section, $date) {
             $videoStart = $video['published_at'];
             $videoEnd = $video['ended_at']
                 ?? (isset($video['duration_seconds']) ? $videoStart->copy()->addSeconds($video['duration_seconds']) : $videoStart);
@@ -286,21 +372,15 @@ class YoutubeMemberArchiveSyncService
             return SectionTimeWindows::overlapsWindow($section->section_type, $date, $videoStart, $videoEnd);
         })->values();
 
-        if ($overlapping->count() !== 1) {
-            return null;
+        if ($overlapping->isEmpty()) {
+            return ['video' => null, 'reason' => 'tagged_but_wrong_window', 'candidate_count' => 0];
         }
 
-        return $overlapping->first();
-    }
+        if ($overlapping->count() > 1) {
+            return ['video' => null, 'reason' => 'ambiguous', 'candidate_count' => $overlapping->count()];
+        }
 
-    private function isValidArujanLiveVideo(array $video): bool
-    {
-        $isLive = ($video['is_live_archive'] ?? false) === true;
-        $durationSeconds = $video['duration_seconds'] ?? null;
-        $isShorts = str_contains(mb_strtolower($video['title'] ?? ''), '#shorts')
-            || ($durationSeconds !== null && $durationSeconds <= 180);
-
-        return $isLive && !$isShorts && $this->isArujanTaggedVideo($video);
+        return ['video' => $overlapping->first(), 'reason' => null, 'candidate_count' => 1];
     }
 
 

@@ -4,6 +4,7 @@ namespace Tests\Feature\Archive;
 
 use App\Models\Member;
 use App\Services\Archive\Contracts\PlatformArchiveFetcher;
+use App\Services\Archive\DesignSheetImportService;
 use App\Services\Archive\ParticipantComputationService;
 use App\Services\Archive\ParticipantNameExtractor;
 use App\Services\GameGenreInferenceService;
@@ -54,9 +55,16 @@ class ParticipantComputationServiceSoloExclusionTest extends TestCase
         );
     }
 
+    /**
+     * アップローダーはいずれも「設計書未インポート（DB保存URL無し）のメインメンバー」にする。
+     * computeForDate()は、メインの動画テキストに名前が出てこないメンバーはAPI検索対象から
+     * 外すため、検索対象に入れる保証が無いゲスト名義だとテストが（検索すら行われず）
+     * 意図せず空振りしてしまう。メインメンバーはDB未保存でも無条件に検索対象へ入る
+     * （ParticipantComputationService::computeForDateのSTEP 2参照）ため、これを足場に使う。
+     */
     public function test_solo_video_with_no_other_member_named_is_excluded(): void
     {
-        $solo = Member::create(['name' => 'オシオン', 'youtube_channel_id' => 'UC_solo']);
+        $solo = Member::create(['name' => DesignSheetImportService::MAIN_MEMBER_NAMES[0], 'youtube_channel_id' => 'UC_solo']);
 
         $eventDayStart = Carbon::parse('2026-07-15 00:00:00');
         $publishedAt = $eventDayStart->copy()->setTime(22, 0);
@@ -81,8 +89,8 @@ class ParticipantComputationServiceSoloExclusionTest extends TestCase
 
     public function test_two_members_uploading_independently_in_same_window_are_both_included(): void
     {
-        $memberA = Member::create(['name' => 'メンバーA', 'youtube_channel_id' => 'UC_a']);
-        $memberB = Member::create(['name' => 'メンバーB', 'youtube_channel_id' => 'UC_b']);
+        $memberA = Member::create(['name' => DesignSheetImportService::MAIN_MEMBER_NAMES[1], 'youtube_channel_id' => 'UC_a']);
+        $memberB = Member::create(['name' => DesignSheetImportService::MAIN_MEMBER_NAMES[2], 'youtube_channel_id' => 'UC_b']);
 
         $eventDayStart = Carbon::parse('2026-07-15 00:00:00');
         $publishedAt = $eventDayStart->copy()->setTime(22, 0);
@@ -111,14 +119,14 @@ class ParticipantComputationServiceSoloExclusionTest extends TestCase
         $result = $service->computeForDate($eventDayStart);
 
         $this->assertEqualsCanonicalizing(
-            ['メンバーA', 'メンバーB'],
+            [$memberA->name, $memberB->name],
             collect($result['primary']['members'])->pluck('name')->all()
         );
     }
 
     public function test_solo_video_naming_another_member_includes_both(): void
     {
-        $solo = Member::create(['name' => 'オシオン', 'youtube_channel_id' => 'UC_solo']);
+        $solo = Member::create(['name' => DesignSheetImportService::MAIN_MEMBER_NAMES[3], 'youtube_channel_id' => 'UC_solo']);
         $named = Member::create(['name' => 'ナツピョン', 'youtube_channel_id' => 'UC_named']);
 
         $eventDayStart = Carbon::parse('2026-07-15 00:00:00');
@@ -129,7 +137,7 @@ class ParticipantComputationServiceSoloExclusionTest extends TestCase
                 'video_id' => 'solo2',
                 'url' => 'https://youtu.be/solo2',
                 'title' => 'アルジャン',
-                'description' => '今日のメンバー：オシオン、ナツピョン',
+                'description' => "今日のメンバー：{$solo->name}、ナツピョン",
                 'published_at' => $publishedAt,
                 'is_live_archive' => true,
                 'date' => $publishedAt->toDateString(),
@@ -139,7 +147,7 @@ class ParticipantComputationServiceSoloExclusionTest extends TestCase
         $result = $service->computeForDate($eventDayStart);
 
         $this->assertEqualsCanonicalizing(
-            ['オシオン', 'ナツピョン'],
+            [$solo->name, $named->name],
             collect($result['primary']['members'])->pluck('name')->all()
         );
     }
