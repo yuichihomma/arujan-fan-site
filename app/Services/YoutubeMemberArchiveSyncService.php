@@ -267,8 +267,12 @@ class YoutubeMemberArchiveSyncService
         $timezone = config('app.timezone', 'Asia/Tokyo');
         $date = Carbon::parse($eventDate, $timezone)->startOfDay();
 
-        // 対象日の前後1日だけをsearch.listでピンポイント取得する（最新からの遡り無し）。
-        $videos = $this->searchChannelVideosByDate(
+        // search.listは1日100回までという低いプロジェクト上限があり、参加者抽出のように
+        // 1リクエストで何人分も裏付け確認する処理だとすぐ枯渇する。playlistItems.list/videos.list
+        // は同じ上限の対象外（1日10,000ユニット）なので、アップロード一覧を遡る方式に寄せる。
+        // 同じチャンネルへの呼び出しはfetchYoutubeApi側で24時間キャッシュされるため、
+        // 同一メンバーを複数日付で検証しても実質1回分のAPI消費で済む。
+        $videos = $this->fetchChannelUploadVideos(
             $channelId,
             $date->copy()->startOfDay(),
             $date->copy()->endOfDay()

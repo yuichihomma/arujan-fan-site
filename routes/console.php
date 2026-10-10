@@ -9,6 +9,7 @@ use App\Models\Member;
 use App\Models\Onedayarchive;
 use App\Models\Role;
 use App\Services\Archive\Contracts\PlatformArchiveFetcher;
+use App\Services\Archive\DesignSheetImportService;
 use App\Services\Archive\ParticipantComputationService;
 use App\Services\Archive\SectionTimeWindows;
 use App\Services\Archive\TwitchArchiveFetcher;
@@ -616,6 +617,128 @@ Artisan::command('youtube:sync-hashtag-archives
 
         return 0;
     })->purpose('Register member archive URLs from #アルジャン/#あるじゃん YouTube videos');
+
+Artisan::command('archives:import-design-sheet
+    {--member=* : Member name (= sheet tab name). Defaults to the members already marked ready}
+    {--spreadsheet-id=1tTo610JYeHwBKYbvBefL55BxTaCLDGAcvoAZZvCf5c0 : 「アルジャン設計書」スプレッドシートID}
+    {--overwrite : Replace existing member archive URLs that differ from the sheet}
+    {--dry-run : Show what would be registered without saving}', function (DesignSheetImportService $importService) {
+        $defaultMembers = ['ポン酢野郎', '瀬戸あさひ', 'なつぴょん', 'バブルケーキ', 'はてな', 'みさとらん'];
+        $memberNames = $this->option('member') ?: $defaultMembers;
+        $spreadsheetId = $this->option('spreadsheet-id');
+        $dryRun = (bool) $this->option('dry-run');
+        $overwrite = (bool) $this->option('overwrite');
+
+        $totals = ['registered' => 0, 'already_ok' => 0, 'conflicts' => 0, 'skipped_rows' => 0];
+
+        foreach ($memberNames as $memberName) {
+            $member = Member::where('name', $memberName)->first();
+
+            if (!$member) {
+                $this->error("メンバーが見つかりません: {$memberName}");
+                continue;
+            }
+
+            try {
+                $result = $importService->fetchArujanRows($spreadsheetId, $memberName);
+            } catch (Throwable $exception) {
+                $this->error("{$memberName}: {$exception->getMessage()}");
+                continue;
+            }
+
+            $rows = $result['rows'];
+            $skipped = $result['skipped'];
+            $registered = 0;
+            $alreadyOk = 0;
+            $conflicts = 0;
+
+            foreach ($rows as $row) {
+                foreach ($row['section_types'] as $sectionType) {
+                    $archive = Onedayarchive::firstOrNew(['event_date' => $row['event_date']]);
+                    $archive->official_title = $archive->official_title ?? '';
+                    $archive->official_video_url = $archive->official_video_url ?? '';
+                    $archive->thumbnail_url = $archive->thumbnail_url ?? '';
+                    $archive->description = $archive->description ?? '';
+
+                    $section = $archive->exists
+                        ? ArchiveSection::firstOrNew([
+                            'onedayarchive_id' => $archive->id,
+                            'section_type' => $sectionType,
+                        ])
+                        : new ArchiveSection(['section_type' => $sectionType]);
+
+                    $currentUrl = $section->exists
+                        ? $section->members()->where('members.id', $member->id)->first()?->pivot?->video_url
+                        : null;
+
+                    if ($currentUrl === $row['url']) {
+                        $alreadyOk++;
+                        continue;
+                    }
+
+                    if ($currentUrl && !$overwrite) {
+                        $conflicts++;
+                        $this->warn(sprintf(
+                            '  [要確認] %s %s(%s): 既存=%s / シート=%s',
+                            $row['event_date'],
+                            $member->name,
+                            $sectionType,
+                            $currentUrl,
+                            $row['url']
+                        ));
+                        continue;
+                    }
+
+                    if (!$dryRun) {
+                        if (!$archive->exists) {
+                            $archive->save();
+                        }
+
+                        if (!$section->exists) {
+                            $section->onedayarchive_id = $archive->id;
+                            $section->save();
+                        }
+
+                        $section->members()->syncWithoutDetaching([
+                            $member->id => ['video_url' => $row['url']],
+                        ]);
+                    }
+
+                    $registered++;
+                }
+            }
+
+            $this->line(sprintf(
+                '%s: fetched=%d registered=%d already_ok=%d conflicts=%d skipped_rows=%d%s',
+                $member->name,
+                $rows->count(),
+                $registered,
+                $alreadyOk,
+                $conflicts,
+                count($skipped),
+                $dryRun ? ' [dry-run]' : ''
+            ));
+
+            foreach ($skipped as $s) {
+                $this->line("  row{$s['row']}: {$s['reason']}");
+            }
+
+            $totals['registered'] += $registered;
+            $totals['already_ok'] += $alreadyOk;
+            $totals['conflicts'] += $conflicts;
+            $totals['skipped_rows'] += count($skipped);
+        }
+
+        $this->info(sprintf(
+            'registered=%d already_ok=%d conflicts=%d skipped_rows=%d',
+            $totals['registered'],
+            $totals['already_ok'],
+            $totals['conflicts'],
+            $totals['skipped_rows']
+        ));
+
+        return 0;
+    })->purpose('Import member archive URLs from the manually curated "アルジャン設計書" design spreadsheet');
 
 Artisan::command('archives:backfill-participants-from-description
     {--date= : Target archive date in YYYY-MM-DD}
