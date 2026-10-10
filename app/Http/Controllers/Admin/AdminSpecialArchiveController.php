@@ -152,6 +152,25 @@ class AdminSpecialArchiveController extends Controller
     }
 
     /**
+     * 「削除」ボタン用。誤って追加された参加者をその場でDBからも外す
+     * （通常アーカイブ編集画面のAdminArchiveController::removeMemberと同じ考え方）。
+     */
+    public function removeMember(Request $request, ArchiveSection $section)
+    {
+        if ($section->section_type !== 'special') {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'member_id' => ['required', 'integer', 'exists:members,id'],
+        ]);
+
+        $section->members()->detach($validated['member_id']);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
      * 新規登録フォーム（まだDB未保存）用の「この動画から参加者を抽出する」。
      * 保存済みArchiveSectionが無いため、日付＋ゲームジャンルだけで本人確認する点は
      * extractParticipantsFromVideo()と同じだが、こちらはDBへの保存は一切行わず、

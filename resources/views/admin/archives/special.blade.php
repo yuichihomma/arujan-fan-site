@@ -150,7 +150,16 @@
                         @endphp
 
                         <div class="grid grid-cols-[160px_1fr] items-start gap-4 p-5">
-                            <div class="pt-2 font-medium text-gray-800">{{ $member->name }}</div>
+                            <div class="pt-2">
+                                <div class="font-medium text-gray-800">{{ $member->name }}</div>
+                                <button type="button"
+                                        class="remove-special-member-btn mt-1 text-xs font-medium text-red-500 hover:underline"
+                                        data-url="{{ route('admin.archives.special.remove-member', ['section' => $section->id]) }}"
+                                        data-member-id="{{ $member->id }}"
+                                        data-member-name="{{ $member->name }}">
+                                    削除
+                                </button>
+                            </div>
 
                             <div>
                                 <input
@@ -509,6 +518,35 @@ document.addEventListener('DOMContentLoaded', function () {
         extractFromVideoUrl: specialGameData.extractForNewRegistrationUrl,
         dateInputId: 'new-special-event-date',
         genreInputId: 'new-special-game-genre',
+    });
+
+    document.querySelectorAll('.remove-special-member-btn').forEach(function (button) {
+        button.addEventListener('click', function () {
+            if (!confirm(`${button.dataset.memberName}さんをこの特別回から削除します。よろしいですか？`)) {
+                return;
+            }
+
+            const csrfToken = document.querySelector('input[name="_token"]').value;
+            button.disabled = true;
+
+            fetch(button.dataset.url, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ member_id: button.dataset.memberId }),
+            })
+                .then(response => {
+                    if (!response.ok) throw new Error('failed');
+                    location.reload();
+                })
+                .catch(() => {
+                    button.disabled = false;
+                    alert('削除に失敗しました。時間を置いて再度お試しください。');
+                });
+        });
     });
 
     document.querySelectorAll('.delete-special-btn').forEach(function (button) {

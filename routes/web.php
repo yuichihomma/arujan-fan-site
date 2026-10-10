@@ -56,6 +56,7 @@ Route::middleware('admin.auth')->prefix('admin')->group(function () {
     Route::post('/archives/special/{section}', [AdminSpecialArchiveController::class, 'update'])->name('admin.archives.special.update');
     Route::post('/archives/special/{section}/destroy', [AdminSpecialArchiveController::class, 'destroy'])->name('admin.archives.special.destroy');
     Route::post('/archives/special/{section}/extract-participants-from-video', [AdminSpecialArchiveController::class, 'extractParticipantsFromVideo'])->name('admin.archives.special.extract-participants-from-video');
+    Route::post('/archives/special/{section}/remove-member', [AdminSpecialArchiveController::class, 'removeMember'])->name('admin.archives.special.remove-member');
 
     Route::post('/games', [GameController::class, 'store'])->name('admin.games.store');
 
