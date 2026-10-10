@@ -62,7 +62,11 @@ class GameGenreInferenceService
                 }
 
                 if (str_contains($tagsText, $keyword)) {
-                    $scores[$gameName] = ($scores[$gameName] ?? 0) + 70;
+                    // タグは動画ごとの内容ではなく、チャンネルが固定で使い回しているSEO用の
+                    // タグ一覧であることが多い（例: 普段「アモアス」をやる配信者が、別ゲームの
+                    // 回にも過去の定型タグをそのまま使い回す）。概要欄と同様、Among Usだけは
+                    // タグ一致の加点を大きく抑える。
+                    $scores[$gameName] = ($scores[$gameName] ?? 0) + ($gameName === 'Among Us' ? 5 : 70);
                 }
 
                 if (str_contains($description, $keyword)) {
