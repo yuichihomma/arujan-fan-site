@@ -854,10 +854,15 @@ Artisan::command('archives:backfill-participants-from-description
                 $this->line("{$eventDate} section={$section->id}: {$name} を追加（本人の動画で確認済み: {$matchedVideo['url']}）");
 
                 if (!$this->option('dry-run')) {
-                    $section->members()->attach($memberId, [
-                        'video_url' => $matchedVideo['url'],
-                        'needs_review' => false,
-                        'review_reason' => null,
+                    // attach()は常に新規行を挿入するため、(archive_section_id, member_id)の
+                    // 一意制約と衝突しうる。syncWithoutDetachingなら既存行があれば更新、
+                    // 無ければ挿入になるため安全。
+                    $section->members()->syncWithoutDetaching([
+                        $memberId => [
+                            'video_url' => $matchedVideo['url'],
+                            'needs_review' => false,
+                            'review_reason' => null,
+                        ],
                     ]);
                 }
 
