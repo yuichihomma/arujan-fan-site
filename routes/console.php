@@ -746,6 +746,10 @@ Artisan::command('archives:backfill-participants-from-description
     {--dry-run : Show what would be added without saving}', function (YoutubeMemberArchiveSyncService $syncService) {
         $query = ArchiveSection::query()
             ->with(['onedayarchive', 'members'])
+            // special（特別回）はSectionTimeWindowsに時間帯の定義が無く、この裏付けロジックでは
+            // 原理的に絶対に解決できない（必ず「要確認」になるだけの無駄打ち）。特別回の参加者確認は
+            // 専用の管理画面（/admin/archives/special、ゲームジャンル一致で裏付けする）に任せる。
+            ->where('section_type', '!=', 'special')
             ->whereHas('members', fn ($query) => $query->whereNotNull('archive_section_member.video_url'));
 
         if ($this->option('date')) {
