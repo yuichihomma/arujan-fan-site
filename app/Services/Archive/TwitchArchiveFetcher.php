@@ -17,6 +17,14 @@ use RuntimeException;
  */
 class TwitchArchiveFetcher implements PlatformArchiveFetcher, SingleVideoLookupFetcher
 {
+    /**
+     * Twitchは配信から約60日でVODをサーバーから自動削除する仕様のため、それより古い$toを
+     * 指定された場合は「最新から遡って$fromに到達するまでページングする」ロジックが絶対に何も
+     * 見つけられない（全動画のcreated_atが$toより新しいまま枯渇するまで無駄にページングし続ける）。
+     * API呼び出し自体を省略して即座に空で返す（詳細は docs/rules/01-archive-extraction.md）。
+     */
+    private const VOD_RETENTION_DAYS = 60;
+
     public function platform(): string
     {
         return 'twitch';
@@ -30,6 +38,10 @@ class TwitchArchiveFetcher implements PlatformArchiveFetcher, SingleVideoLookupF
     public function fetchCandidates(Member $member, Carbon $from, Carbon $to, bool $requireArujanTag = true): Collection
     {
         if (!$this->supports($member)) {
+            return collect();
+        }
+
+        if ($to->lessThan(now()->subDays(self::VOD_RETENTION_DAYS))) {
             return collect();
         }
 

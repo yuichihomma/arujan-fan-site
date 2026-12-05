@@ -316,6 +316,20 @@ class ParticipantComputationService
     }
 
     /**
+     * 特別回の「未入力メンバーの動画をチャンネルから探す」ボタン用。他メンバーの動画の概要欄への
+     * 名前の記載を起点にする extractParticipantsFromVideoUrl() とは異なり、本人のチャンネルを
+     * その日1日分($eventDayStart〜翌9時)の範囲で直接検索する。URLが1件も登録されていない
+     * 特別回でも、参加者さえ選択済みであれば使える。
+     * 誤爆防止のため、本人の配信がちょうど1件だけ見つかった場合のみ返す（findSingleMemberVideoForDayと同じ）。
+     */
+    public function findMemberVideoForDate(Member $member, Carbon $eventDayStart): ?array
+    {
+        $to = $eventDayStart->copy()->addDay()->setTime(9, 0);
+
+        return $this->findSingleMemberVideoForDay($member, $eventDayStart, $to);
+    }
+
+    /**
      * 「この動画から参加者を抽出する」ボタン用。既にセクション内の1名について確認済みの動画URLを
      * 起点に、その動画の概要欄から他の参加者候補を検出する。全メンバー横断検索(computeForDate)より
      * 対象が1動画だけなので高速な一方、名前の言及だけでは誤検出のリスクがあるため、検出した候補は
@@ -401,9 +415,13 @@ class ParticipantComputationService
         foreach ($detected as $candidate) {
             // special等、時間帯の定義が無いsection_typeは時間帯重なりでは検証できないため、
             // ゲームジャンル一致（その日1日分の範囲）による代替検証にフォールバックする。
+            // 特別回のgame_genreは実在のゲーム名ではなくイベント名（例:「アルジャン大運動会」）の
+            // ことが多く、その場合ジャンル一致は原理的に成立しない。その場合はさらに、
+            // 本人の配信（プラットフォーム横断）がその日1件だけ見つかれば、それを裏付けとみなす。
             $matchedVideo = array_key_exists($sectionType, SectionTimeWindows::WINDOWS_MINUTES)
                 ? $this->findMemberVideoInWindow($candidate, $sectionType, $from, $to)
-                : ($gameGenre ? $this->findMemberVideoByGenre($candidate, $gameGenre, $from, $to) : null);
+                : (($gameGenre ? $this->findMemberVideoByGenre($candidate, $gameGenre, $from, $to) : null)
+                    ?? $this->findSingleMemberVideoForDay($candidate, $from, $to));
 
             if ($matchedVideo) {
                 $verifiedMembers[] = [
@@ -523,6 +541,46 @@ class ParticipantComputationService
         }
 
         return null;
+    }
+
+    /**
+     * findMemberVideoByGenre()がゲームジャンル不一致で確定できなかった場合の最終フォールバック。
+     * special等、時間帯の定義もジャンルによる絞り込みも効かないsection_type向けに、
+     * 本人の配信（プラットフォーム横断）をその日1日分($from〜$to)の範囲で集め、
+     * ちょうど1件だけ見つかった場合のみそれを本人の配信と確定させる（findMemberVideoInWindowと
+     * 同じ「候補が1件に特定できた場合のみ」誤爆防止ルール）。0件・複数件のときはnull。
+     */
+    private function findSingleMemberVideoForDay(Member $member, Carbon $from, Carbon $to): ?array
+    {
+        $videos = collect();
+
+        foreach ($this->fetchers as $fetcher) {
+            if (!$fetcher->supports($member)) {
+                continue;
+            }
+
+            try {
+                $videos = $videos->merge($fetcher->fetchCandidates($member, $from, $to, false));
+            } catch (Throwable $exception) {
+                Log::warning('ParticipantComputationService: findSingleMemberVideoForDay fetch failed', [
+                    'member_id' => $member->id,
+                    'member_name' => $member->name,
+                    'platform' => $fetcher->platform(),
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        // 複数チャンネルの候補が重なった場合は、最優先チャンネルの候補だけに絞る
+        // （findMemberVideoInWindowと同じ考え方）。
+        if ($videos->count() > 1) {
+            $topPriority = $videos->min(fn (array $video) => $video['channel_priority'] ?? 0);
+            $videos = $videos
+                ->filter(fn (array $video) => ($video['channel_priority'] ?? 0) === $topPriority)
+                ->values();
+        }
+
+        return $videos->count() === 1 ? $videos->first() : null;
     }
 
     /**
@@ -816,8 +874,8 @@ class ParticipantComputationService
 
         try {
             $video = $this->youtubeService
-                ->searchChannelVideosByDate($officialChannelId, $eventDayStart, $dayEnd)
-                // 検索は前後1日パディングして緩く取得しているため、ここで改めて厳密に絞り込む。
+                // search.list（実質100回/日）ではなくplaylistItems.list（10,000/日枠）ベースで取得する。
+                ->fetchChannelUploadVideos($officialChannelId, $eventDayStart, $dayEnd)
                 ->filter(function (array $video) use ($eventDayStart, $dayEnd) {
                     $publishedAt = $video['published_at'] ?? null;
 

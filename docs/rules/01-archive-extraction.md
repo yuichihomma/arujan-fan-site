@@ -56,3 +56,50 @@ const MIN_ROSTER_NAME_MATCHES = 2;
 `app/Services/Archive/DescriptionBoilerplateStripper.php`
 
 概要欄からバナーブロック・リンク見出し・ハッシュタグ行・イベント告知段落（`📅日程|出演者|チケット|OPEN|START|■` 等にマッチ）を除去してから名前抽出・アルジャンタグ判定に使う。ただし**「アルジャン」という語を含む一般的な自己紹介文・所属タグを除去するルールは無い**ため、そこに単語が残っていれば1節の判定をすり抜ける。
+
+## 6. 「配信アーカイブ取得」画面（ArchiveImportController::fetch）でのクォータ節約
+
+対象機能: 「配信アーカイブ取得」→「①登録済みのセクションから取得」。
+
+`app/Http/Controllers/Admin/ArchiveImportController.php:79-98`
+
+- `section_id` 指定の場合、そのセクションの参加者のうち **`video_url` が既にpivotへ保存済みのメンバーは検索対象から除外する**（`79-92`）。設計書インポート（`archives:import-design-sheet`）等で既にURLが確定しているメインメンバーを、YouTube `search.list`（100ユニット/回、実質1日100回が上限）で無駄に再検索しないための節約。
+- 対象メンバーが0人（全員URL確定済み）になった場合は `ArchiveImportOrchestrator::fetchAndStageForMembers()` 自体を呼ばず、APIを一切叩かずに終了する（`117-136`）。
+- 除外した人数は `skipped_with_url` として確認画面（`resources/views/admin/archive-import/review.blade.php`）に表示される。
+- **`date` + `member_ids` 指定（②日付と参加者を直接指定して取得）の経路にはこの除外は無い**。この経路はまだカレンダー未登録の日付が対象で、セクションのpivotが存在しないため、既存URLの有無を判定する手段がない。
+- 2026-10-17以前は、この画面はセクション内の全メンバーを無条件で検索しており、URL確定済みメンバーもクォータを消費していた（不具合として修正）。
+
+## 7. 非同期化（ジョブキュー）
+
+以下のエンドポイントは、メンバー数×対応プラットフォーム数ぶんの外部API呼び出し（ページング・リトライ込み）が発生し、Webリクエスト内で同期実行すると504 Gateway Timeoutを起こすため、ジョブキューに投げてポーリングする方式になっている。
+
+- `AdminArchiveController::computeParticipants` → `App\Jobs\ComputeArchiveParticipantsJob`（最初に対応。`admin.archives.compute-participants.status` をポーリング）
+- `AdminArchiveController::extractParticipantsFromVideo` → `App\Jobs\ExtractParticipantsFromVideoJob`（`admin.archives.extract-participants-from-video.status` をポーリング）
+- `ArchiveImportController::fetch` → `App\Jobs\FetchArchiveImportCandidatesJob`（通常のフォームPOST→リダイレクトだったため、`resources/views/admin/archive-import/index.blade.php` 側でJSによるsubmit横取り+ポーリングに変更。結果はセッションフラッシュではなくCacheに置き、完了後に `admin.archive-import.review?fetch_token=<token>` へ遷移して読む。`ArchiveImportController::review` 参照）
+
+同様に同期ループでAPIを呼んでいる他のエンドポイント（`AdminSpecialArchiveController::fillMissingUrls` 等）は、本稿執筆時点ではまだ未対応。
+
+## 8. TwitchのVOD保持期間（60日）によるAPI呼び出しスキップ
+
+`app/Services/Archive/TwitchArchiveFetcher.php:26,44-46`（`VOD_RETENTION_DAYS = 60`）
+
+TwitchはVODを配信から約60日でサーバーから自動削除する仕様がある（[[twitch_vod_60day_expiration]]参照）。`fetchCandidates()`は「最新から遡って`$from`に到達するまでページングする」実装のため、`$to`が60日より前の日付だと、全動画の`created_at`が`$to`より新しいまま候補が尽きるまで無駄にページングし続けていた（2023年等の古い日付を指定すると数分かかっていた原因）。`$to`が60日より古い場合はAPI呼び出し自体を行わず即座に空を返すようにして回避している。
+
+ツイキャス（`TwitcastingArchiveFetcher`）には同様の既知の自動削除期限が無いため、この短絡は入れていない。
+
+## 9. YouTube候補取得はsearch.listを使わない（2026-10-24〜）
+
+`app/Services/Archive/YoutubeArchiveFetcher.php:68-72`、`app/Services/Archive/ParticipantComputationService.php:865-878`
+
+- 「抽出」ボタン（`YoutubeArchiveFetcher::fetchForChannel`）と「公式編集動画」欄の自動入力（`ParticipantComputationService::findOfficialVideoForDate`）は、どちらも `YoutubeMemberArchiveSyncService::fetchChannelUploadVideos()`（`playlistItems.list`、1ユニット/回・10,000ユニット/日枠）を使う。
+- 従来は `search.list`（100ユニット/回・実質1日100回上限）ベースの `searchChannelVideosByDate()` を使っていたが、この上限がすぐ枯渇するため廃止した（同メソッドは削除済み）。
+- `search.list` が今も残っているのは `YoutubeMemberArchiveSyncService::searchChannelCandidates()`（チャンネルID未登録のメンバーを名前で検索する、管理画面での手動登録用途のみ）だけ。日付範囲で動画候補を探す経路は全てplaylistItems.list/videos.list（1ユニット系）に統一されている。
+- 補足: `scripts/gas/design-sheet-rss-fetch.gs` に、YouTube Data APIを一切使わずチャンネルのRSSフィードから新着動画を拾い、設計書スプレッドシートの別タブ（「RSS取得候補」）へ下書きとして書き出すApps Scriptを用意している。本番の設計書タブへの転記・配信枠と判定の最終確認は人が行う前提（本番タブは書き換えない）。
+
+### 9-1. playlistItems.list化による副作用: 古い日付ほど遅くなる
+
+`search.list`は「対象日がどれだけ過去でも呼び出し回数が一定」という性質があったが、`playlistItems.list`ベースの`fetchPlaylistVideos()`（`YoutubeMemberArchiveSyncService.php`）は「最新の投稿から対象日まで1ページずつ遡る」実装のため、**対象日が古いほど・チャンネルの投稿頻度が高いほどページ数（＝API呼び出し回数・所要時間）が増える**。2023年2月のような3年近く前の日付を投稿頻度の高いメンバー十数人分インポートすると、1回のジョブで300秒以上かかることがある（`FetchArchiveImportCandidatesJob`のタイムアウトは900秒）。
+
+これを緩和するため、`$playlistWalkCache`（遡り結果：取得済みアイテム・次ページトークン・遡り終わったか）は、従来の「サービスインスタンスの生存期間中（＝ジョブ1回の実行中）だけ使い回す」に加えて、Laravelの永続キャッシュ（`youtube_playlist_walk:{playlistId}`キー、24時間、`fetchYoutubeApi()`本体のレスポンスキャッシュと同じ期間）にも保存するようにした（`loadPersistedPlaylistWalkState()` / `savePersistedPlaylistWalkState()`）。同じチャンネルを別の古い日付で再度インポートする場合、2回目以降はキャッシュ済みの範囲まで遡り直さずに済む。新着動画の見落としリスクは、元々`fetchYoutubeApi()`自体が全レスポンスを24時間キャッシュしているため、この変更で新たに増えるものではない。
+
+それでも初回の遡りは遅いままなので、並列化（メンバー・プラットフォームごとの遡りは互いに独立）は本稿執筆時点では未対応。

@@ -19,6 +19,21 @@ class YoutubeMemberArchiveSyncService
      */
     private const IMPORTANT_SECTION_TYPES = ['primary', 'secondary'];
 
+    /**
+     * チャンネルのアップロード一覧ページングを、このサービスインスタンスの生存期間中（例:
+     * backfillバッチコマンド1回の実行全体）だけ使い回すためのキャッシュ。
+     * playlistId => ['items' => Collection, 'pageToken' => ?string, 'exhausted' => bool]
+     * 同じチャンネルを複数の日付・複数のセクションで繰り返し遡る際、既に取得済みのページを
+     * 再リクエストせず、前回の続きから遡りを再開する（詳細はfetchPlaylistVideosのコメント参照）。
+     */
+    private array $playlistWalkCache = [];
+
+    /**
+     * video_id => videos.list の詳細結果。チャンネルのアップロード一覧遡りと同様、
+     * 同じ動画の詳細を何度も取り直さないためのインスタンス内キャッシュ。
+     */
+    private array $videoDetailsCache = [];
+
     public function resolveChannelId(string $youtubeUrl): ?string
     {
         $youtubeUrl = trim($youtubeUrl);
@@ -123,58 +138,13 @@ class YoutubeMemberArchiveSyncService
     }
 
     /**
-     * search.list の日付範囲指定で、対象期間の動画だけをピンポイントに取得する。
-     * playlistItemsのように「最新から対象日まで遡る」必要がないため、どんな過去日でも
-     * 取得時間・呼び出し回数が一定（抽出ボタンなど対象日が1日に決まっている処理向け）。
-     * 1回100ユニットとクォータ消費は重いので、期間の広い一括同期には使わないこと。
-     *
-     * publishedAt（公開日時）は配信開始時刻(actualStartTime)と多少ズレることがあるため、
-     * 検索自体は前後1日パディングし、正確な絞り込みは呼び出し側がvideos.list由来の
-     * published_at で行う前提。
+     * 概要欄・タグ等を含む動画詳細(videos.list)の永続キャッシュ対象を、$from〜$toの前後に
+     * バッファを持たせた範囲内のplaylist_published_atを持つ動画だけに絞る。予約投稿・プレミア公開で
+     * 実際の配信日時とズレても吸収できるだけの余裕（前後30日）は持たせつつ、backfillバッチのように
+     * 同じチャンネルを何百日分もチェックするケースで、無関係な時期の動画の概要欄まで全部
+     * メモリに溜め込んでメモリ上限を超える（実際に1GBで発生）のを防ぐ。
      */
-    public function searchChannelVideosByDate(string $channelId, Carbon $from, Carbon $to): \Illuminate\Support\Collection
-    {
-        $videoIds = collect();
-        $pageToken = null;
-
-        do {
-            $params = [
-                'key' => $this->apiKey(),
-                'channelId' => $channelId,
-                'part' => 'id',
-                'type' => 'video',
-                'order' => 'date',
-                'maxResults' => 50,
-                'publishedAfter' => $from->copy()->subDay()->utc()->toIso8601ZuluString(),
-                'publishedBefore' => $to->copy()->addDay()->utc()->toIso8601ZuluString(),
-            ];
-
-            if ($pageToken) {
-                $params['pageToken'] = $pageToken;
-            }
-
-            $data = $this->fetchYoutubeApi('search', $params);
-
-            foreach (data_get($data, 'items', []) as $item) {
-                $videoId = data_get($item, 'id.videoId');
-
-                if ($videoId) {
-                    $videoIds->push($videoId);
-                }
-            }
-
-            $pageToken = data_get($data, 'nextPageToken');
-        } while ($pageToken);
-
-        if ($videoIds->isEmpty()) {
-            return collect();
-        }
-
-        return $this->fetchVideoDetails($videoIds->unique()->values()->all())
-            ->map(fn (array $video) => array_merge($video, [
-                'channel_id' => $video['channel_id'] ?? $channelId,
-            ]));
-    }
+    private const VIDEO_DETAILS_CACHE_BUFFER_DAYS = 30;
 
     public function fetchChannelUploadVideos(string $channelId, Carbon $from, Carbon $to): \Illuminate\Support\Collection
     {
@@ -185,18 +155,42 @@ class YoutubeMemberArchiveSyncService
             return collect();
         }
 
-        return $this->fetchVideoDetails($playlistVideos->pluck('video_id')->all())
-            ->map(function (array $video) use ($channelId, $playlistVideos) {
-                $playlistVideo = $playlistVideos->firstWhere('video_id', $video['video_id']);
+        $bufferedFromTimestamp = $from->copy()->subDays(self::VIDEO_DETAILS_CACHE_BUFFER_DAYS)->getTimestamp();
+        $bufferedToTimestamp = $to->copy()->addDays(self::VIDEO_DETAILS_CACHE_BUFFER_DAYS)->getTimestamp();
+
+        $candidates = $playlistVideos
+            ->filter(fn (array $v) => $v['playlist_published_at'] >= $bufferedFromTimestamp && $v['playlist_published_at'] <= $bufferedToTimestamp)
+            ->values();
+
+        $missingIds = $candidates->pluck('video_id')
+            ->reject(fn (string $id) => array_key_exists($id, $this->videoDetailsCache))
+            ->unique()
+            ->values()
+            ->all();
+
+        if (!empty($missingIds)) {
+            foreach ($this->fetchVideoDetails($missingIds) as $detail) {
+                $this->videoDetailsCache[$detail['video_id']] = $detail;
+            }
+        }
+
+        return $candidates
+            ->map(function (array $playlistVideo) use ($channelId) {
+                $video = $this->videoDetailsCache[$playlistVideo['video_id']] ?? null;
+
+                if (!$video) {
+                    return null;
+                }
 
                 return array_merge($playlistVideo, $video, [
                     'channel_id' => $channelId,
                 ]);
             })
-            // fetchPlaylistVideos側のplaylist_published_atによる絞り込みは$to側の上限を
-            // 見ていない（$fromはページングをどこまで遡るかの目安にしか使っていない）ため、
-            // ここでvideos.list取得後の正確なpublished_at（actualStartTime等）を使って
-            // 改めて$from〜$toの範囲に絞り込む（予約投稿・プレミア公開のズレも考慮済みの値）。
+            ->filter()
+            // playlist_published_atによる絞り込みは$to側の上限を見ていない（$fromはページングを
+            // どこまで遡るかの目安にしか使っていない）ため、ここでvideos.list取得後の正確な
+            // published_at（actualStartTime等）を使って改めて$from〜$toの範囲に絞り込む
+            // （予約投稿・プレミア公開のズレも考慮済みの値）。
             ->filter(function (array $video) use ($from, $to) {
                 $publishedAt = $video['published_at'] ?? null;
 
@@ -906,14 +900,59 @@ class YoutubeMemberArchiveSyncService
      */
     private const MIN_CONSECUTIVE_OLD_TO_STOP = 5;
 
+    /**
+     * $playlistWalkCacheに、このチャンネルのこれまでの遡り結果（取得済みアイテム・次ページトークン・
+     * 遡り終わったか）を保持し、同じチャンネルを別の$from（別の日付のセクション）で再度遡る際は
+     * ゼロからではなく前回の続きから再開する。backfillバッチのように同じメンバーを何百日分も
+     * チェックするケースで、既に取得済みのページを何度もAPI/キャッシュ越しに取り直すのを防ぐ。
+     * （$toはページング自体には使わない。元々の実装通り、呼び出し側のfetchChannelUploadVideosが
+     * videos.list取得後の正確なpublished_atで$to側を絞り込む）
+     *
+     * このインスタンス内メモリのキャッシュに加えて、永続キャッシュ（24時間、fetchYoutubeApi本体の
+     * レスポンスキャッシュと同じ期間）にも遡り状態を保存する。古い日付の一括インポートのように
+     * 「このサービスインスタンスの生存期間（＝1回のジョブ実行）」を超えて同じチャンネルを
+     * 何度も遡る場合、2回目以降はゼロから何百ページも遡り直さずに済む。新着動画を見落とす
+     * リスクは、元々fetchYoutubeApi自体が全レスポンスを24時間キャッシュしているため今回の
+     * 変更で新たに増えるものではない。
+     */
     private function fetchPlaylistVideos(string $playlistId, Carbon $from, Carbon $to): \Illuminate\Support\Collection
     {
-        $pageToken = null;
-        $videos = collect();
-        $timezone = config('app.timezone', 'Asia/Tokyo');
-        $consecutiveOld = 0;
+        if (!array_key_exists($playlistId, $this->playlistWalkCache)) {
+            $this->playlistWalkCache[$playlistId] = $this->loadPersistedPlaylistWalkState($playlistId);
+        }
 
-        do {
+        $state = &$this->playlistWalkCache[$playlistId];
+
+        while (true) {
+            // 予約投稿・プレミア公開の動画は、実際の配信(公開)日時と再生リストへの登録日時が
+            // 数日〜1週間以上ズレることがあるため、1件古い動画が見つかっただけでは打ち切らず、
+            // 連続して一定件数($minConsecutiveOldToStop)古い動画が続いた地点で打ち切る
+            // （詳細はMIN_CONSECUTIVE_OLD_TO_STOPのコメント参照）。
+            $fromTimestamp = $from->getTimestamp();
+            $consecutiveOld = 0;
+            $cutoffIndex = null;
+
+            foreach ($state['items'] as $index => $video) {
+                if ($video['playlist_published_at'] < $fromTimestamp) {
+                    $consecutiveOld++;
+
+                    if ($consecutiveOld >= self::MIN_CONSECUTIVE_OLD_TO_STOP) {
+                        $cutoffIndex = $index;
+                        break;
+                    }
+                } else {
+                    $consecutiveOld = 0;
+                }
+            }
+
+            if ($cutoffIndex !== null) {
+                return $state['items']->slice(0, $cutoffIndex + 1)->values();
+            }
+
+            if ($state['exhausted']) {
+                return $state['items'];
+            }
+
             $params = [
                 'key' => $this->apiKey(),
                 'playlistId' => $playlistId,
@@ -921,8 +960,8 @@ class YoutubeMemberArchiveSyncService
                 'maxResults' => 50,
             ];
 
-            if ($pageToken) {
-                $params['pageToken'] = $pageToken;
+            if ($state['pageToken']) {
+                $params['pageToken'] = $state['pageToken'];
             }
 
             $data = $this->fetchYoutubeApi('playlistItems', $params);
@@ -936,34 +975,56 @@ class YoutubeMemberArchiveSyncService
                     continue;
                 }
 
-                $published = Carbon::parse($publishedAt)->timezone($timezone);
-
-                // 予約投稿・プレミア公開の動画は、実際の配信(公開)日時と再生リストへの登録日時が
-                // 数日〜1週間以上ズレることがある。ここではvideoPublishedAtで絞り込まず、
-                // 一旦全件集めて、後段（videos.list取得後）でactualStartTimeベースに正確な
-                // 期間フィルタをかける。videoPublishedAtは、ページングをどこまで遡るかの
-                // 目安（何件連続で古い動画が続いたら打ち切るか）にのみ使う。
-                $videos->push([
+                // Carbonオブジェクトではなくunixタイムスタンプ(int)で保持する。backfillバッチで
+                // 何千件分も長期間メモリに溜め込むため、Carbonオブジェクトの分だけでもメモリを節約する。
+                $state['items']->push([
                     'video_id' => $videoId,
                     'url' => "https://www.youtube.com/watch?v={$videoId}",
-                    'playlist_published_at' => $published,
+                    'playlist_published_at' => Carbon::parse($publishedAt)->getTimestamp(),
                 ]);
-
-                if ($published->lessThan($from)) {
-                    $consecutiveOld++;
-
-                    if ($consecutiveOld >= self::MIN_CONSECUTIVE_OLD_TO_STOP) {
-                        return $videos;
-                    }
-                } else {
-                    $consecutiveOld = 0;
-                }
             }
 
-            $pageToken = data_get($data, 'nextPageToken');
-        } while ($pageToken);
+            $nextPageToken = data_get($data, 'nextPageToken');
+            $state['pageToken'] = $nextPageToken;
+            $state['exhausted'] = !$nextPageToken;
 
-        return $videos;
+            $this->savePersistedPlaylistWalkState($playlistId, $state);
+        }
+    }
+
+    private function playlistWalkCacheKey(string $playlistId): string
+    {
+        return 'youtube_playlist_walk:' . $playlistId;
+    }
+
+    /**
+     * @return array{items: \Illuminate\Support\Collection, pageToken: ?string, exhausted: bool}
+     */
+    private function loadPersistedPlaylistWalkState(string $playlistId): array
+    {
+        $cached = Cache::get($this->playlistWalkCacheKey($playlistId));
+
+        if (is_array($cached) && isset($cached['items'])) {
+            return [
+                'items' => collect($cached['items']),
+                'pageToken' => $cached['pageToken'] ?? null,
+                'exhausted' => $cached['exhausted'] ?? false,
+            ];
+        }
+
+        return ['items' => collect(), 'pageToken' => null, 'exhausted' => false];
+    }
+
+    /**
+     * @param array{items: \Illuminate\Support\Collection, pageToken: ?string, exhausted: bool} $state
+     */
+    private function savePersistedPlaylistWalkState(string $playlistId, array $state): void
+    {
+        Cache::put($this->playlistWalkCacheKey($playlistId), [
+            'items' => $state['items']->all(),
+            'pageToken' => $state['pageToken'],
+            'exhausted' => $state['exhausted'],
+        ], now()->addHours(24));
     }
 
     private function fetchVideoDetails(array $videoIds): \Illuminate\Support\Collection

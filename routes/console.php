@@ -750,6 +750,12 @@ Artisan::command('archives:backfill-participants-from-description
             // 原理的に絶対に解決できない（必ず「要確認」になるだけの無駄打ち）。特別回の参加者確認は
             // 専用の管理画面（/admin/archives/special、ゲームジャンル一致で裏付けする）に任せる。
             ->where('section_type', '!=', 'special')
+            // 仮完了・完了済みの日付は運用側で既にレビュー済みのため対象外にする。
+            // statusはnullable（未着手はnull）なので、whereNotInだけだとSQLの三値論理で
+            // null行ごと除外されてしまう。whereNullを明示的に許可する。
+            // ここでの「見つからなかった」ログはDBに何も書き込まない（追加できた時のみ書き込む）ので
+            // 除外しても実害はなく、レビュー済み日付を律儀に洗い直す無駄を減らせる。
+            ->whereHas('onedayarchive', fn ($query) => $query->whereNull('status')->orWhereNotIn('status', ['tentative', 'done']))
             ->whereHas('members', fn ($query) => $query->whereNotNull('archive_section_member.video_url'));
 
         if ($this->option('date')) {
@@ -764,7 +770,13 @@ Artisan::command('archives:backfill-participants-from-description
             }
         }
 
-        $sections = $query->orderBy('onedayarchive_id')->get();
+        // onedayarchive_id（登録順）だとイベント日付とは無関係にバラバラの順で処理されてしまい、
+        // 実行中のログから「どこまで進んだか」が追えない。event_date順に揃える。
+        $sections = $query
+            ->join('onedayarchives', 'onedayarchives.id', '=', 'archive_sections.onedayarchive_id')
+            ->orderBy('onedayarchives.event_date')
+            ->select('archive_sections.*')
+            ->get();
 
         if ($sections->isEmpty()) {
             $this->warn('対象のセクションがありません。');
@@ -778,6 +790,11 @@ Artisan::command('archives:backfill-participants-from-description
         $skippedNoEvidence = 0;
         $checked = 0;
 
+        // 同じ動画URLが複数セクション（例: 2次会/3次会）の証拠として登録されているケースがあり、
+        // そのままだと同じ動画の取得・概要欄解析を何度も繰り返してしまう。動画URL単位でキャッシュして再利用する
+        // （セクションごとの時間帯判定=diagnoseSectionVideoForMember等はセクション依存のためキャッシュ対象外）。
+        $videoCache = [];
+
         foreach ($sections as $section) {
             $videoUrl = $section->members->first(fn (Member $m) => !empty($m->pivot->video_url))?->pivot->video_url;
 
@@ -787,21 +804,35 @@ Artisan::command('archives:backfill-participants-from-description
 
             $checked++;
 
-            try {
-                $video = $syncService->fetchVideosByUrls([$videoUrl])->first();
-            } catch (Throwable $exception) {
-                $this->error("section={$section->id}: {$exception->getMessage()}");
-                continue;
-            }
+            if (array_key_exists($videoUrl, $videoCache)) {
+                $cached = $videoCache[$videoUrl];
 
-            if (!$video) {
-                continue;
-            }
+                if ($cached === null) {
+                    continue;
+                }
 
-            $foundNames = extractParticipantNamesFromDescription(
-                $video['description'] ?? '',
-                $allMemberNames->keys()->all()
-            );
+                $foundNames = $cached;
+            } else {
+                try {
+                    $video = $syncService->fetchVideosByUrls([$videoUrl])->first();
+                } catch (Throwable $exception) {
+                    $this->error("section={$section->id}: {$exception->getMessage()}");
+                    $videoCache[$videoUrl] = null;
+                    continue;
+                }
+
+                if (!$video) {
+                    $videoCache[$videoUrl] = null;
+                    continue;
+                }
+
+                $foundNames = extractParticipantNamesFromDescription(
+                    $video['description'] ?? '',
+                    $allMemberNames->keys()->all()
+                );
+
+                $videoCache[$videoUrl] = $foundNames;
+            }
 
             $existingIds = $section->members->pluck('id')->all();
 
@@ -1337,7 +1368,8 @@ Artisan::command('archives:resolve-expired-twitch-archives
                     ->where('members.twitch_url', '<>', '')
                     ->whereNull('archive_section_member.video_url')
                     ->where('archive_section_member.no_stream', false)
-                    ->where('archive_section_member.url_expired', false);
+                    ->where('archive_section_member.url_expired', false)
+                    ->where('archive_section_member.members_only', false);
             });
 
         $memberOption = $this->option('member');
@@ -1382,6 +1414,7 @@ Artisan::command('archives:resolve-expired-twitch-archives
                     && empty($member->pivot->video_url)
                     && !$member->pivot->no_stream
                     && !$member->pivot->url_expired
+                    && !$member->pivot->members_only
             )->when($memberOption, function ($members) use ($memberOption) {
                 return $members->filter(
                     fn (Member $member) => ctype_digit($memberOption)

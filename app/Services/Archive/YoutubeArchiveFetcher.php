@@ -67,9 +67,9 @@ class YoutubeArchiveFetcher implements PlatformArchiveFetcher, SingleVideoLookup
 
     private function fetchForChannel(Member $member, string $channelId, Carbon $from, Carbon $to, bool $requireArujanTag = true): Collection
     {
-        // search.listの日付範囲指定で対象期間（前後1日パディング込み）だけを取得する。
-        // 最新から対象日まで遡るplaylistItems方式と違い、過去日でも取得時間が一定。
-        return $this->service->searchChannelVideosByDate($channelId, $from, $to)
+        // playlistItems.list（1ユニット、10,000/日枠）でアップロード一覧を遡る方式。
+        // search.list（100ユニット、実質100回/日）は上限がすぐ枯渇するため使わない。
+        return $this->service->fetchChannelUploadVideos($channelId, $from, $to)
             ->filter(fn (array $video) => (bool) ($video['is_live_archive'] ?? false))
             // 検索は前後1日パディングしているため、配信開始時刻(actualStartTime)ベースの
             // published_at で改めて$from〜$toの範囲に絞り込む。
