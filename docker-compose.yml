@@ -20,6 +20,11 @@ services:
       - ./:/var/www
     depends_on:
       - mysql
+    # depends_onはコンテナの起動順序を保証するだけでMySQLの接続可能タイミングまでは
+    # 待たないため、MySQL起動が遅いとqueue:workが接続エラーで即座に終了することがある。
+    # restartポリシーが無いとDockerは再起動せず、その後ずっとジョブが処理されないまま
+    # 滞留し続ける（実際に2026-09-25頃に死んでから気付かれず放置されていた）。
+    restart: unless-stopped
     networks:
       - arujan_network
 

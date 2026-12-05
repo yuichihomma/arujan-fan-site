@@ -30,12 +30,14 @@
             </div>
         @endif
 
-        @php $fetchResult = session('fetch_result'); @endphp
-
         @if ($fetchResult)
             <div class="mb-6 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
                 <p class="font-bold">{{ $fetchResult['message'] ?? '' }}</p>
                 <p>取得件数: {{ $fetchResult['fetched'] ?? $fetchResult['staged'] ?? 0 }} / スプシ保存件数: {{ $fetchResult['staged'] ?? 0 }}</p>
+
+                @if (!empty($fetchResult['skipped_with_url']))
+                    <p>既にURL登録済みのため検索をスキップ: {{ $fetchResult['skipped_with_url'] }}人</p>
+                @endif
 
                 @if (!empty($fetchResult['errors']))
                     <ul class="mt-2 list-disc pl-5 text-red-700">
@@ -47,10 +49,26 @@
             </div>
         @endif
 
+        @if ($isFiltered)
+            <div class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+                <span>直前に取得した範囲に関係する候補だけを表示しています（全{{ $allRowsCount }}件中{{ $rows->count() }}件）。</span>
+                <a href="{{ request()->fullUrlWithQuery(['show_all' => 1]) }}"
+                   class="rounded-lg border border-gray-300 bg-white px-3 py-1 text-sm font-medium hover:bg-gray-100">
+                    未処理分を全件表示
+                </a>
+            </div>
+        @endif
+
         @if ($rows->isEmpty())
             <p class="text-sm text-gray-500">
-                スプシに未処理の候補行がありません。「取得画面」からデータを取得してください。
-                （Google Sheets未設定の場合は、スプシへの保存自体がスキップされます）
+                @if ($isFiltered && $allRowsCount > 0)
+                    直前に取得した範囲に該当する候補がありません（クォータ超過等で取得自体が失敗した可能性があります）。
+                    他に未処理の候補が{{ $allRowsCount }}件あります。
+                    <a href="{{ request()->fullUrlWithQuery(['show_all' => 1]) }}" class="text-green-700 underline">全件表示</a>
+                @else
+                    スプシに未処理の候補行がありません。「取得画面」からデータを取得してください。
+                    （Google Sheets未設定の場合は、スプシへの保存自体がスキップされます）
+                @endif
             </p>
         @else
             <form id="bulk-commit-form" action="{{ route('admin.archive-import.bulk-commit') }}" method="POST"

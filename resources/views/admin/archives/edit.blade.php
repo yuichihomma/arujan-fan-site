@@ -181,6 +181,18 @@
             @endforeach
         </div>
 
+        @if($specialSection)
+            <div class="flex items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50 px-6 py-5">
+                <p class="text-sm font-bold text-indigo-700">
+                    この日は特別回としても登録されています（{{ $specialSection->members->count() }}人）。
+                </p>
+                <a href="{{ route('admin.archives.special.index') }}#special-section-{{ $specialSection->id }}"
+                   class="flex-shrink-0 rounded-xl bg-indigo-500 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-600">
+                    特別回の編集画面を開く
+                </a>
+            </div>
+        @endif
+
         <div class="rounded-2xl border border-gray-200 p-6">
             <h2 class="mb-4 text-lg font-bold text-gray-800">この日はどんなことが起きてた？</h2>
             <textarea
@@ -264,6 +276,7 @@
         'markAbsentUrl' => route('admin.archives.mark-absent', ['date' => $date]),
         'removeMemberUrl' => route('admin.archives.remove-member', ['date' => $date]),
         'extractFromVideoUrl' => route('admin.archives.extract-participants-from-video', ['date' => $date]),
+        'extractFromVideoStatusUrlTemplate' => route('admin.archives.extract-participants-from-video.status', ['date' => $date, 'token' => '__TOKEN__']),
         'registeredGameNames' => $registeredGameNamesForJs,
         'registerGameUrl' => route('admin.games.store'),
     ];
@@ -356,12 +369,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     </label>
                     <input
                         type="text"
-                        class="member-video-url-input w-full rounded-lg border px-3 py-2 ${(member.no_stream || member.url_expired) ? 'border-gray-200 bg-gray-100 text-gray-400' : (member.needs_review ? 'border-red-400' : 'border-gray-300')}"
+                        class="member-video-url-input w-full rounded-lg border px-3 py-2 ${(member.no_stream || member.url_expired || member.members_only) ? 'border-gray-200 bg-gray-100 text-gray-400' : (member.needs_review ? 'border-red-400' : 'border-gray-300')}"
                         name="${config.inputName}[${member.id}][video_url]"
                         value="${member.video_url ?? ''}"
-                        ${(member.no_stream || member.url_expired) ? 'disabled' : ''}
+                        ${(member.no_stream || member.url_expired || member.members_only) ? 'disabled' : ''}
                         data-id="${member.id}"
-                        placeholder="${member.no_stream ? '配信なし' : (member.url_expired ? 'URL有効期限切れ' : member.name + ' の動画URL')}"
+                        placeholder="${member.no_stream ? '配信なし' : (member.url_expired ? 'URL有効期限切れ' : (member.members_only ? 'メンバー限定のためURLなし' : member.name + ' の動画URL'))}"
                     >
                     <button type="button"
                             class="extract-from-video mt-1 block text-xs font-medium text-indigo-600 hover:underline ${member.video_url ? '' : 'hidden'}"
@@ -386,8 +399,18 @@ document.addEventListener('DOMContentLoaded', function () {
                         >
                         配信はしたがURL有効期限切れでアーカイブなし（Twitch等）
                     </label>
+                    <label class="members-only-label mt-1 flex items-center gap-1 text-xs text-gray-600 ${member.video_url ? 'hidden' : ''}">
+                        <input
+                            type="checkbox"
+                            class="members-only-checkbox"
+                            data-id="${member.id}"
+                            ${member.members_only ? 'checked' : ''}
+                        >
+                        配信したがメンバー限定のためURLなし（確認済み）
+                    </label>
                     <input type="hidden" name="${config.inputName}[${member.id}][no_stream]" value="${member.no_stream ? '1' : '0'}">
                     <input type="hidden" name="${config.inputName}[${member.id}][url_expired]" value="${member.url_expired ? '1' : '0'}">
+                    <input type="hidden" name="${config.inputName}[${member.id}][members_only]" value="${member.members_only ? '1' : '0'}">
                     ${member.needs_review ? `
                         <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
                             ⚠ URL要確認: ${member.review_reason ?? ''}
@@ -494,6 +517,7 @@ document.addEventListener('DOMContentLoaded', function () {
         urlInputsBox.addEventListener('change', function (e) {
             const noStreamCheckbox = e.target.closest('.no-stream-checkbox');
             const urlExpiredCheckbox = e.target.closest('.url-expired-checkbox');
+            const membersOnlyCheckbox = e.target.closest('.members-only-checkbox');
 
             if (noStreamCheckbox) {
                 const member = selectedMembers[noStreamCheckbox.dataset.id];
@@ -501,10 +525,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 member.no_stream = noStreamCheckbox.checked;
 
-                // 「配信なし」と「URL有効期限切れ」は同時に成立しない状態のため排他にする。
+                // 「配信なし」「URL有効期限切れ」「メンバー限定」は同時に成立しない状態のため排他にする。
                 if (member.no_stream) {
                     member.video_url = '';
                     member.url_expired = false;
+                    member.members_only = false;
                 }
 
                 renderSelectedMembers();
@@ -520,6 +545,23 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (member.url_expired) {
                     member.video_url = '';
                     member.no_stream = false;
+                    member.members_only = false;
+                }
+
+                renderSelectedMembers();
+                return;
+            }
+
+            if (membersOnlyCheckbox) {
+                const member = selectedMembers[membersOnlyCheckbox.dataset.id];
+                if (!member) return;
+
+                member.members_only = membersOnlyCheckbox.checked;
+
+                if (member.members_only) {
+                    member.video_url = '';
+                    member.no_stream = false;
+                    member.url_expired = false;
                 }
 
                 renderSelectedMembers();
@@ -533,13 +575,15 @@ document.addEventListener('DOMContentLoaded', function () {
             const row = input.closest('.member-url-row');
             const noStreamLabel = row?.querySelector('.no-stream-label');
             const urlExpiredLabel = row?.querySelector('.url-expired-label');
+            const membersOnlyLabel = row?.querySelector('.members-only-label');
             const extractButton = row?.querySelector('.extract-from-video');
-            if (!noStreamLabel && !urlExpiredLabel && !extractButton) return;
+            if (!noStreamLabel && !urlExpiredLabel && !membersOnlyLabel && !extractButton) return;
 
-            // URLが入力されたら「配信なしで参加」「URL有効期限切れ」チェックボックスは不要なので隠す。
+            // URLが入力されたら「配信なしで参加」「URL有効期限切れ」「メンバー限定」チェックボックスは不要なので隠す。
             const hasValue = input.value.trim() !== '';
             noStreamLabel?.classList.toggle('hidden', hasValue);
             urlExpiredLabel?.classList.toggle('hidden', hasValue);
+            membersOnlyLabel?.classList.toggle('hidden', hasValue);
             extractButton?.classList.toggle('hidden', !hasValue);
 
             const member = selectedMembers[input.dataset.id];
@@ -566,7 +610,7 @@ document.addEventListener('DOMContentLoaded', function () {
             renderSelectedMembers();
         }
 
-        urlInputsBox.addEventListener('click', function (e) {
+        urlInputsBox.addEventListener('click', async function (e) {
             const button = e.target.closest('.extract-from-video');
             if (!button) return;
 
@@ -576,50 +620,52 @@ document.addEventListener('DOMContentLoaded', function () {
 
             button.disabled = true;
             const originalText = button.textContent;
-            button.textContent = '抽出中...';
+            button.textContent = '抽出を開始しています...';
 
             const csrfToken = document.querySelector('input[name="_token"]').value;
 
-            fetch(config.extractFromVideoUrl, {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    section_type: config.sectionType,
-                    member_id: button.dataset.id,
-                    video_url: videoUrl,
-                    existing_member_ids: Object.keys(selectedMembers),
-                }),
-            })
-                .then(async function (response) {
-                    const data = await response.json().catch(() => ({}));
-
-                    if (!response.ok) {
-                        throw new Error(data.message || '抽出に失敗しました。時間を置いて再度お試しください。');
-                    }
-
-                    return data;
-                })
-                .then(function (data) {
-                    if (data.members && data.members.length) {
-                        addMembers(data.members);
-                    } else {
-                        const note = (data.unverified_names && data.unverified_names.length)
-                            ? `\n（概要欄に名前はありましたが、本人の配信での参加は確認できませんでした: ${data.unverified_names.map(u => u.name).join('、')}）`
-                            : '';
-                        alert(`この動画からは、参加が確認できる他の参加者が見つかりませんでした。${note}`);
-                    }
-                })
-                .catch(function (error) {
-                    alert(error.message || '抽出に失敗しました。時間を置いて再度お試しください。');
-                })
-                .finally(function () {
-                    button.disabled = false;
-                    button.textContent = originalText;
+            try {
+                const startResponse = await fetch(config.extractFromVideoUrl, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        section_type: config.sectionType,
+                        member_id: button.dataset.id,
+                        video_url: videoUrl,
+                        existing_member_ids: Object.keys(selectedMembers),
+                    }),
                 });
+
+                const startData = await startResponse.json().catch(() => ({}));
+
+                if (!startResponse.ok) {
+                    throw new Error(startData.message || '抽出の開始に失敗しました。時間を置いて再度お試しください。');
+                }
+
+                const statusUrl = config.extractFromVideoStatusUrlTemplate.replace('__TOKEN__', startData.token);
+
+                const data = await pollJobStatus(statusUrl, function (elapsedSeconds) {
+                    button.textContent = `抽出中...(${elapsedSeconds}秒経過)`;
+                });
+
+                if (data.members && data.members.length) {
+                    addMembers(data.members);
+                } else {
+                    const note = (data.unverified_names && data.unverified_names.length)
+                        ? `\n（概要欄に名前はありましたが、本人の配信での参加は確認できませんでした: ${data.unverified_names.map(u => u.name).join('、')}）`
+                        : '';
+                    alert(`この動画からは、参加が確認できる他の参加者が見つかりませんでした。${note}`);
+                }
+            } catch (error) {
+                alert(error.message || '抽出に失敗しました。時間を置いて再度お試しください。');
+            } finally {
+                button.disabled = false;
+                button.textContent = originalText;
+            }
         });
 
         renderSelectedMembers();
@@ -642,6 +688,7 @@ document.addEventListener('DOMContentLoaded', function () {
             markAbsentUrl: archiveMemberData.markAbsentUrl,
             removeMemberUrl: archiveMemberData.removeMemberUrl,
             extractFromVideoUrl: archiveMemberData.extractFromVideoUrl,
+            extractFromVideoStatusUrlTemplate: archiveMemberData.extractFromVideoStatusUrlTemplate,
         });
     });
 
@@ -704,9 +751,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const computeBtn = document.getElementById('compute-participants-btn');
     const computeMessage = document.getElementById('compute-participants-message');
 
-    // 古い日付ほど抽出に数分かかることがあり、ジョブキュー化して非同期実行している。
+    // 古い日付ほど抽出に数分かかることがあり、ジョブキュー化して非同期実行している
+    // (compute-participants・extract-participants-from-videoの両方で使う)。
     // ここではジョブを開始してから、完了/失敗が確定するまで数秒おきに状態をポーリングする。
-    async function pollComputeParticipantsStatus(statusUrl, onProgress) {
+    async function pollJobStatus(statusUrl, onProgress) {
         const pollIntervalMs = 3000;
         const maxWaitMs = 10 * 60 * 1000;
         const startedAt = Date.now();
@@ -785,7 +833,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const { token } = await startResponse.json();
                 const statusUrl = computeBtn.dataset.statusUrlTemplate.replace('__TOKEN__', token);
 
-                const data = await pollComputeParticipantsStatus(statusUrl, function (elapsedSeconds) {
+                const data = await pollJobStatus(statusUrl, function (elapsedSeconds) {
                     computeBtn.textContent = `抽出中...(${elapsedSeconds}秒経過)`;
                 });
 

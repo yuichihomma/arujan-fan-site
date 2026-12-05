@@ -47,6 +47,7 @@ Route::middleware('admin.auth')->prefix('admin')->group(function () {
     Route::post('/archives/{date}/compute-participants', [AdminArchiveController::class, 'computeParticipants'])->name('admin.archives.compute-participants');
     Route::get('/archives/{date}/compute-participants/{token}', [AdminArchiveController::class, 'computeParticipantsStatus'])->name('admin.archives.compute-participants.status');
     Route::post('/archives/{date}/extract-participants-from-video', [AdminArchiveController::class, 'extractParticipantsFromVideo'])->name('admin.archives.extract-participants-from-video');
+    Route::get('/archives/{date}/extract-participants-from-video/{token}', [AdminArchiveController::class, 'extractParticipantsFromVideoStatus'])->name('admin.archives.extract-participants-from-video.status');
     Route::post('/archives/{date}/mark-absent', [AdminArchiveController::class, 'markAbsent'])->name('admin.archives.mark-absent');
     Route::post('/archives/{date}/remove-member', [AdminArchiveController::class, 'removeMember'])->name('admin.archives.remove-member');
 
@@ -56,12 +57,14 @@ Route::middleware('admin.auth')->prefix('admin')->group(function () {
     Route::post('/archives/special/{section}', [AdminSpecialArchiveController::class, 'update'])->name('admin.archives.special.update');
     Route::post('/archives/special/{section}/destroy', [AdminSpecialArchiveController::class, 'destroy'])->name('admin.archives.special.destroy');
     Route::post('/archives/special/{section}/extract-participants-from-video', [AdminSpecialArchiveController::class, 'extractParticipantsFromVideo'])->name('admin.archives.special.extract-participants-from-video');
+    Route::post('/archives/special/{section}/fill-missing-urls', [AdminSpecialArchiveController::class, 'fillMissingUrls'])->name('admin.archives.special.fill-missing-urls');
     Route::post('/archives/special/{section}/remove-member', [AdminSpecialArchiveController::class, 'removeMember'])->name('admin.archives.special.remove-member');
 
     Route::post('/games', [GameController::class, 'store'])->name('admin.games.store');
 
     Route::get('/archive-import', [ArchiveImportController::class, 'index'])->name('admin.archive-import.index');
     Route::post('/archive-import/fetch', [ArchiveImportController::class, 'fetch'])->name('admin.archive-import.fetch');
+    Route::get('/archive-import/fetch/{token}', [ArchiveImportController::class, 'fetchStatus'])->name('admin.archive-import.fetch.status');
     Route::get('/archive-import/review', [ArchiveImportController::class, 'review'])->name('admin.archive-import.review');
     Route::post('/archive-import/commit', [ArchiveImportController::class, 'commit'])->name('admin.archive-import.commit');
     Route::post('/archive-import/bulk-commit', [ArchiveImportController::class, 'bulkCommit'])->name('admin.archive-import.bulk-commit');

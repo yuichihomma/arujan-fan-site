@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\FetchArchiveImportCandidatesJob;
 use App\Models\ArchiveSection;
 use App\Models\Game;
 use App\Models\Member;
@@ -11,6 +12,8 @@ use App\Services\Archive\SectionTimeWindows;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
  * 「YouTube/Twitch/ツイキャス → スプシに一時保存 → 管理画面で確認 → DB保存 or 再取得」の管理画面側。
@@ -53,8 +56,13 @@ class ArchiveImportController extends Controller
      * 指定したセクション（例: 8/3の1次会）の参加者だけに絞って取得する。
      * 深夜またぎのセクションも拾えるよう、取得期間はその日〜翌日までとする。
      * カレンダー未登録の日は、section_idの代わりにdate + member_idsで直接指定する。
+     *
+     * 対象メンバー×対応プラットフォーム数ぶんライブAPI呼び出しが発生し、Webリクエスト内の
+     * 同期実行だとタイムアウトするため、他の抽出系エンドポイントと同様にジョブキューに投げて
+     * すぐ202を返す。画面側はfetchStatusをポーリングし、完了後にreview画面へ
+     * ?fetch_token= 付きで遷移する（ジョブの結果はセッションではなくCacheに置く）。
      */
-    public function fetch(Request $request, ArchiveImportOrchestrator $orchestrator)
+    public function fetch(Request $request)
     {
         $validated = $request->validate([
             'section_id' => ['nullable', 'integer', 'exists:archive_sections,id'],
@@ -66,21 +74,27 @@ class ArchiveImportController extends Controller
 
         $timezone = config('app.timezone', 'Asia/Tokyo');
         $section = null;
+        $skippedWithUrlCount = 0;
 
         if (!empty($validated['section_id'])) {
             $section = ArchiveSection::with(['onedayarchive', 'members'])->findOrFail($validated['section_id']);
 
             if (!$section->onedayarchive) {
-                return back()->withErrors(['section_id' => 'このセクションには開催日が設定されていません。']);
+                return response()->json(['message' => 'このセクションには開催日が設定されていません。'], 422);
             }
 
             $eventDate = $section->onedayarchive->event_date;
-            $members = $section->members;
+
+            // 設計書インポート等で既に動画URLが確定しているメンバー（主にメインメンバー）は、
+            // search.listを叩くまでもなく分かっているため、クォータ節約のため検索対象から除外する。
+            $allMembers = $section->members;
+            $members = $allMembers->filter(fn (Member $member) => empty($member->pivot->video_url))->values();
+            $skippedWithUrlCount = $allMembers->count() - $members->count();
         } elseif (!empty($validated['date']) && !empty($validated['member_ids'])) {
             $eventDate = $validated['date'];
             $members = Member::whereIn('id', $validated['member_ids'])->get();
         } else {
-            return back()->withErrors(['section_id' => 'セクションを選ぶか、日付と参加者を指定してください。']);
+            return response()->json(['message' => 'セクションを選ぶか、日付と参加者を指定してください。'], 422);
         }
 
         $from = Carbon::parse($eventDate, $timezone)->startOfDay();
@@ -97,29 +111,83 @@ class ArchiveImportController extends Controller
             $game = $section->game_genre ?: null;
         }
 
-        $result = $orchestrator->fetchAndStageForMembers(
-            $members,
-            $from,
-            $to,
+        $token = (string) Str::uuid();
+        $key = FetchArchiveImportCandidatesJob::cacheKey($token);
+
+        if ($members->isEmpty()) {
+            // 全員既にURL確定済み（skippedWithUrlCount > 0）なら、search.listを一切叩かず終える
+            // （ジョブを投げるまでもないため、その場でCacheに完了結果を書いて即座に返す）。
+            $result = [
+                'staged' => 0,
+                'fetched' => 0,
+                'errors' => [],
+                'message' => $skippedWithUrlCount > 0
+                    ? '対象メンバー全員が既に動画URL登録済みのため、取得をスキップしました。'
+                    : 'ok',
+                'skipped_with_url' => $skippedWithUrlCount,
+                // 誤った保存先セクションへの一括保存を防ぐため、取得時に絞り込んだセクションを
+                // 確認画面の「一括保存」プルダウンの初期選択にも引き継ぐ。
+                'section_id' => $section?->id,
+                'date' => $eventDate,
+            ];
+
+            Cache::put($key, array_merge(['status' => 'done'], $result), now()->addMinutes(30));
+
+            return response()->json(['token' => $token], 202);
+        }
+
+        Cache::put($key, ['status' => 'pending'], now()->addMinutes(30));
+
+        FetchArchiveImportCandidatesJob::dispatch(
+            $members->pluck('id')->all(),
+            $from->toIso8601String(),
+            $to->toIso8601String(),
             $game,
             $section?->section_type,
-            $section ? $from->copy() : null
+            $section ? $from->copy()->toIso8601String() : null,
+            $skippedWithUrlCount,
+            $section?->id,
+            $token
         );
 
-        // 誤った保存先セクションへの一括保存を防ぐため、取得時に絞り込んだセクションを
-        // 確認画面の「一括保存」プルダウンの初期選択にも引き継ぐ。
-        $result['section_id'] = $section?->id;
+        return response()->json(['token' => $token], 202);
+    }
 
-        return redirect()
-            ->route('admin.archive-import.review')
-            ->with('fetch_result', $result);
+    /**
+     * fetchが投げたジョブの進捗確認用。
+     * status: pending（処理中）/ done（完了、staged・fetched・errors等を含む）/ failed（失敗、messageを含む）。
+     */
+    public function fetchStatus(string $token)
+    {
+        $result = Cache::get(FetchArchiveImportCandidatesJob::cacheKey($token));
+
+        if (!$result) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => '取得処理の状態が見つかりません。時間を置いて再度お試しください。',
+            ], 404);
+        }
+
+        return response()->json($result);
     }
 
     /**
      * スプシに溜まっている候補行を確認する画面。
+     * fetchが非同期ジョブ化されたため、取得結果はセッションフラッシュではなく
+     * ?fetch_token= クエリ経由でCacheから読む（画面側がポーリング完了後にこのクエリ付きで遷移してくる）。
+     *
+     * スプシの候補はリクエストごとにスコープされておらず、未処理分が溜まる共有の置き場のため、
+     * ?fetch_token= 付きで来た場合（＝直前に「取得」した直後）は、その取得範囲に関係する候補だけに
+     * 絞り込んで表示する。絞り込みは候補動画の配信時刻とセクションの時間帯の重なり
+     * （candidateSectionIdsForRow、時間帯が不明な場合は同日全セクション）で判定する。
+     * ?show_all=1 を付けると絞り込みを解除して全件表示に戻せる。
      */
-    public function review(ArchiveImportOrchestrator $orchestrator)
+    public function review(Request $request, ArchiveImportOrchestrator $orchestrator)
     {
+        $fetchResult = $request->query('fetch_token')
+            ? Cache::get(FetchArchiveImportCandidatesJob::cacheKey($request->query('fetch_token')))
+            : null;
+
         $sections = ArchiveSection::query()
             ->with('onedayarchive')
             ->get()
@@ -127,13 +195,35 @@ class ArchiveImportController extends Controller
 
         $timezone = config('app.timezone', 'Asia/Tokyo');
 
-        $rows = $orchestrator->reviewStaged()->map(function (array $row) use ($sections, $timezone) {
+        $allRows = $orchestrator->reviewStaged()->map(function (array $row) use ($sections, $timezone) {
             $row['candidate_section_ids'] = $this->candidateSectionIdsForRow($row, $sections, $timezone);
 
             return $row;
         });
 
-        // 一括保存の「保存先セクション」プルダウンは、全日程ではなく今回取得した日付
+        $rows = $allRows;
+        $isFiltered = false;
+
+        if ($fetchResult && !$request->boolean('show_all')) {
+            if (!empty($fetchResult['section_id'])) {
+                $isFiltered = true;
+                $rows = $allRows->filter(
+                    fn (array $row) => in_array($fetchResult['section_id'], $row['candidate_section_ids'], true)
+                )->values();
+            } elseif (!empty($fetchResult['date'])) {
+                // ②日付と参加者を直接指定した取得（カレンダー未登録でセクションが存在しない）は
+                // 時間帯での絞り込みができないため、取得対象日（深夜またぎ分の翌日も含む）だけで絞る。
+                $isFiltered = true;
+                $targetDate = Carbon::parse($fetchResult['date']);
+                $targetDates = [$targetDate->toDateString(), $targetDate->copy()->addDay()->toDateString()];
+
+                $rows = $allRows->filter(
+                    fn (array $row) => in_array($row['date'] ?? null, $targetDates, true)
+                )->values();
+            }
+        }
+
+        // 一括保存の「保存先セクション」プルダウンは、全日程ではなく表示中の候補の日付
         // （深夜またぎを考慮して前日も含む）だけに絞る。取得自体が特定の日にスコープされて
         // いるのに、選択肢だけ全日程分並ぶとスクロールが大変なため。
         $relevantDates = $rows->flatMap(function (array $row) {
@@ -156,8 +246,11 @@ class ArchiveImportController extends Controller
 
         return view('admin.archive-import.review', [
             'rows' => $rows,
+            'allRowsCount' => $allRows->count(),
+            'isFiltered' => $isFiltered,
             'sections' => $sections,
             'bulkSections' => $bulkSections,
+            'fetchResult' => $fetchResult,
             'sectionTypeLabels' => self::SECTION_TYPE_LABELS,
         ]);
     }

@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\ComputeArchiveParticipantsJob;
+use App\Jobs\ExtractParticipantsFromVideoJob;
 use App\Models\ArchiveSectionAbsentMember;
 use App\Models\Onedayarchive;
 use App\Models\ArchiveSection;
 use App\Models\Member;
 use App\Models\Game;
 use App\Rules\OfficialYoutubeChannelUrl;
-use App\Services\Archive\ParticipantComputationService;
 use App\Services\GameGenreInferenceService;
 use App\Services\YoutubeMemberArchiveSyncService;
 use Carbon\Carbon;
@@ -134,11 +134,11 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         ->where('event_date', $date)
         ->first();
 
-    // 特別回が優先されるため、通常アーカイブ編集画面ではこの日付を編集させない。
-    if ($archive && $archive->hasSpecialSection()) {
-        return redirect()
-            ->route('admin.archives.special.index')
-            ->with('success', "{$date} は特別回として登録済みのため、通常アーカイブ編集画面では編集できません。下記の一覧から編集してください。");
+    // 特別回の情報が登録済みの場合、通常アーカイブ編集画面の4次会の下に
+    // 特別回編集画面へのボタンを出す（自動遷移はせず、通常の編集もできるようにする）。
+    $specialSection = $archive?->sections->firstWhere('section_type', 'special');
+    if ($specialSection && $specialSection->members->isEmpty()) {
+        $specialSection = null;
     }
 
     if (!$archive) {
@@ -186,6 +186,7 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             'review_reason' => $member->pivot->review_reason ?? '',
             'no_stream' => (bool) ($member->pivot->no_stream ?? false),
             'url_expired' => (bool) ($member->pivot->url_expired ?? false),
+            'members_only' => (bool) ($member->pivot->members_only ?? false),
         ])->values();
     });
 
@@ -197,7 +198,8 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         'games',
         'allMembersForJs',
         'initialSectionMembersForJs',
-        'registeredGameNamesForJs'
+        'registeredGameNamesForJs',
+        'specialSection'
     ) + [
         'sectionConfigs' => self::SECTION_CONFIGS,
     ]);
@@ -220,17 +222,10 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             'sections.*.members.*.video_url' => ['nullable', 'string'],
             'sections.*.members.*.no_stream' => ['nullable'],
             'sections.*.members.*.url_expired' => ['nullable'],
+            'sections.*.members.*.members_only' => ['nullable'],
         ]);
 
         $existingArchive = Onedayarchive::where('event_date', $date)->first();
-
-        // 特別回が優先されるため、通常アーカイブ編集画面からの保存はブロックする
-        // （フォーム再送信によるバイパス防止。editの入口でも同じチェックをしている）。
-        if ($existingArchive && $existingArchive->hasSpecialSection()) {
-            return redirect()
-                ->route('admin.archives.special.index')
-                ->with('success', "{$date} は特別回として登録済みのため、通常アーカイブ編集画面では編集できません。下記の一覧から編集してください。");
-        }
 
         foreach (self::SECTION_CONFIGS as $type => $label) {
             $selectedIds = collect($validated['sections'][$type]['members'] ?? [])
@@ -389,8 +384,12 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
      * 「この動画から参加者を抽出する」ボタン用。既に登録済みの1動画のURLを起点に、その概要欄から
      * 他の参加者候補を検出する（本人の配信で裏付けが取れた候補のみ）。保存は行わず、画面側の
      * 未保存フォーム状態に候補を追加するだけ（compute-participantsと同じ扱い）。
+     *
+     * 検出した候補人数×対応プラットフォーム数ぶんライブAPI呼び出しが発生し、Webリクエスト内の
+     * 同期実行だとタイムアウトするため、compute-participantsと同じくジョブキューに投げてすぐ202を返す。
+     * 画面側はextractParticipantsFromVideoStatusをポーリングして完了を待つ。
      */
-    public function extractParticipantsFromVideo(Request $request, string $date, ParticipantComputationService $service)
+    public function extractParticipantsFromVideo(Request $request, string $date)
     {
         $validated = $request->validate([
             'section_type' => ['required', 'string', 'in:' . implode(',', array_keys(self::SECTION_CONFIGS))],
@@ -400,19 +399,39 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             'existing_member_ids.*' => ['integer'],
         ]);
 
-        $timezone = config('app.timezone', 'Asia/Tokyo');
-        $eventDayStart = Carbon::parse($date, $timezone)->startOfDay();
+        $token = (string) Str::uuid();
 
-        $result = $service->extractParticipantsFromVideoUrl(
-            $validated['video_url'],
-            $validated['section_type'],
-            $eventDayStart,
-            (int) $validated['member_id'],
-            array_map('intval', $validated['existing_member_ids'] ?? [])
+        Cache::put(
+            ExtractParticipantsFromVideoJob::cacheKey($date, $token),
+            ['status' => 'pending'],
+            now()->addMinutes(30)
         );
 
-        if (isset($result['error'])) {
-            return response()->json(['message' => $result['message']], 422);
+        ExtractParticipantsFromVideoJob::dispatch(
+            $validated['video_url'],
+            $validated['section_type'],
+            $date,
+            (int) $validated['member_id'],
+            array_map('intval', $validated['existing_member_ids'] ?? []),
+            $token
+        );
+
+        return response()->json(['token' => $token], 202);
+    }
+
+    /**
+     * extractParticipantsFromVideoが投げたジョブの進捗確認用。
+     * status: pending（処理中）/ done（完了、members・unverified_names・videoを含む）/ failed（失敗、messageを含む）。
+     */
+    public function extractParticipantsFromVideoStatus(string $date, string $token)
+    {
+        $result = Cache::get(ExtractParticipantsFromVideoJob::cacheKey($date, $token));
+
+        if (!$result) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => '抽出処理の状態が見つかりません。時間を置いて再度お試しください。',
+            ], 404);
         }
 
         return response()->json($result);
@@ -490,6 +509,7 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
                 'video_url' => $data['video_url'] ?? null,
                 'no_stream' => !empty($data['no_stream']),
                 'url_expired' => !empty($data['url_expired']),
+                'members_only' => !empty($data['members_only']),
                 // 管理画面から保存した時点で確認済みとみなし、要確認フラグを解除する
                 'needs_review' => false,
                 'review_reason' => null,

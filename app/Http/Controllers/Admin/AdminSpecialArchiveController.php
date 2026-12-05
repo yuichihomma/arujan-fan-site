@@ -41,6 +41,7 @@ class AdminSpecialArchiveController extends Controller
         $validated = $request->validate([
             'event_date' => ['required', 'date'],
             'game_genre' => ['nullable', 'string', 'max:255'],
+            'tournament_name' => ['nullable', 'string', 'max:255'],
             'members' => ['nullable', 'array'],
             'members.*.selected' => ['nullable'],
             'members.*.video_url' => ['nullable', 'string', 'max:2048'],
@@ -59,7 +60,22 @@ class AdminSpecialArchiveController extends Controller
             ->filter(fn (array $data) => !empty($data['selected']))
             ->keys();
 
-        if ($selectedIds->isEmpty() || !Member::hasEnoughMainMembers($selectedIds)) {
+        if ($selectedIds->isEmpty()) {
+            throw ValidationException::withMessages([
+                'members' => '参加メンバーを選択してください。',
+            ]);
+        }
+
+        // メインメンバー2人以上の制約は、新規に特別回を立てる誤登録を防ぐためのもの。
+        // 既にこの日付に特別回（参加者あり）が存在する場合は、この画面は「追加登録」として
+        // 使われるため、1人だけの追加もできるようにこの制約を適用しない。
+        $existingSpecialSection = $archive
+            ?->sections()
+            ->where('section_type', 'special')
+            ->whereHas('members')
+            ->first();
+
+        if (!$existingSpecialSection && !Member::hasEnoughMainMembers($selectedIds)) {
             throw ValidationException::withMessages([
                 'members' => 'アルジャンのメインメンバーが2人以上いないと登録できません。',
             ]);
@@ -77,10 +93,13 @@ class AdminSpecialArchiveController extends Controller
 
         $section = ArchiveSection::firstOrCreate(
             ['onedayarchive_id' => $archive->id, 'section_type' => 'special'],
-            ['section_title' => '特別回', 'game_genre' => '']
+            ['section_title' => '特別回', 'game_genre' => '', 'tournament_name' => '']
         );
 
-        $section->update(['game_genre' => $validated['game_genre'] ?? '']);
+        $section->update([
+            'game_genre' => $validated['game_genre'] ?? '',
+            'tournament_name' => $validated['tournament_name'] ?? '',
+        ]);
 
         $memberData = collect($validated['members'] ?? [])
             ->filter(fn (array $data) => !empty($data['selected']))
@@ -109,11 +128,15 @@ class AdminSpecialArchiveController extends Controller
 
         $validated = $request->validate([
             'game_genre' => ['nullable', 'string', 'max:255'],
+            'tournament_name' => ['nullable', 'string', 'max:255'],
             'members' => ['nullable', 'array'],
             'members.*.video_url' => ['nullable', 'string', 'max:2048'],
         ]);
 
-        $section->update(['game_genre' => $validated['game_genre'] ?? '']);
+        $section->update([
+            'game_genre' => $validated['game_genre'] ?? '',
+            'tournament_name' => $validated['tournament_name'] ?? '',
+        ]);
 
         foreach ($validated['members'] ?? [] as $memberId => $data) {
             $section->members()->updateExistingPivot($memberId, [
@@ -205,6 +228,45 @@ class AdminSpecialArchiveController extends Controller
         }
 
         return response()->json($result);
+    }
+
+    /**
+     * 「未入力メンバーの動画をチャンネルから探す」ボタン用。他メンバーの動画URLを起点にせず、
+     * このセクションに参加者として選択済みだがvideo_urlが未入力のメンバーについて、
+     * 本人のチャンネルをその日1日分の範囲で直接検索しURLを埋める（見つかれば確定扱い）。
+     */
+    public function fillMissingUrls(ArchiveSection $section, ParticipantComputationService $service)
+    {
+        if ($section->section_type !== 'special') {
+            abort(404);
+        }
+
+        $timezone = config('app.timezone', 'Asia/Tokyo');
+        $eventDayStart = Carbon::parse($section->onedayarchive->event_date, $timezone)->startOfDay();
+
+        $filled = 0;
+        $stillMissing = 0;
+
+        foreach ($section->members as $member) {
+            if (!empty($member->pivot->video_url)) {
+                continue;
+            }
+
+            $video = $service->findMemberVideoForDate($member, $eventDayStart);
+
+            if ($video) {
+                $section->members()->updateExistingPivot($member->id, [
+                    'video_url' => $video['url'],
+                    'needs_review' => false,
+                    'review_reason' => null,
+                ]);
+                $filled++;
+            } else {
+                $stillMissing++;
+            }
+        }
+
+        return response()->json(['filled' => $filled, 'still_missing' => $stillMissing]);
     }
 
     /**

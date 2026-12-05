@@ -41,7 +41,7 @@
                     参加者登録済みのセクションがありません。先に<a href="{{ route('admin.archives.index') }}" class="text-green-700 underline">カレンダーアーカイブ編集</a>でその日の参加者を登録してください。
                 </p>
             @else
-                <form action="{{ route('admin.archive-import.fetch') }}" method="POST" class="space-y-6">
+                <form action="{{ route('admin.archive-import.fetch') }}" method="POST" class="archive-import-fetch-form space-y-6">
                     @csrf
 
                     <div>
@@ -91,7 +91,7 @@
                 まだカレンダーにその日を登録していない場合はこちら。取得後の確認・DB保存の前に、カレンダー側の登録も忘れずに行ってください。
             </p>
 
-            <form action="{{ route('admin.archive-import.fetch') }}" method="POST" class="space-y-6">
+            <form action="{{ route('admin.archive-import.fetch') }}" method="POST" class="archive-import-fetch-form space-y-6">
                 @csrf
 
                 <div>
@@ -150,10 +150,19 @@
         'id' => $member->id,
         'name' => $member->name,
     ])->values();
+
+    $archiveImportConfigForJs = [
+        'fetchStatusUrlTemplate' => route('admin.archive-import.fetch.status', ['token' => '__TOKEN__']),
+        'reviewUrl' => route('admin.archive-import.review'),
+    ];
 @endphp
 
 <script type="application/json" id="adhoc-member-data">
 {!! \Illuminate\Support\Js::encode($allMembersForJs) !!}
+</script>
+
+<script type="application/json" id="archive-import-config">
+{!! \Illuminate\Support\Js::encode($archiveImportConfigForJs) !!}
 </script>
 
 <script>
@@ -253,6 +262,99 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!suggestionsBox.contains(e.target) && e.target !== searchInput) {
             suggestionsBox.classList.add('hidden');
         }
+    });
+
+    // 取得処理(ArchiveImportController::fetch)は対象メンバー×対応プラットフォーム数ぶん
+    // ライブAPI呼び出しが発生し、Webリクエスト内の同期実行だとタイムアウトするため
+    // ジョブキュー化されている。ここでは通常のフォーム送信を横取りし、ジョブを開始してから
+    // 完了/失敗が確定するまで数秒おきに状態をポーリングする(admin/archives/edit.blade.phpの
+    // pollJobStatusと同じ考え方)。
+    const importConfig = JSON.parse(document.getElementById('archive-import-config').textContent);
+
+    async function pollFetchStatus(statusUrl, onProgress) {
+        const pollIntervalMs = 3000;
+        const maxWaitMs = 10 * 60 * 1000;
+        const startedAt = Date.now();
+
+        while (true) {
+            const response = await fetch(statusUrl, {
+                headers: { 'Accept': 'application/json' },
+            });
+
+            if (!response.ok && response.status !== 404) {
+                let message = '取得処理の状態確認に失敗しました。時間を置いて再度お試しください。';
+
+                try {
+                    const errorData = await response.json();
+                    if (errorData && errorData.message) {
+                        message = errorData.message;
+                    }
+                } catch (parseError) {
+                    // JSONで返ってこなかった場合はデフォルトメッセージのまま。
+                }
+
+                throw new Error(message);
+            }
+
+            const data = await response.json();
+
+            if (data.status === 'done') {
+                return data;
+            }
+
+            if (data.status === 'failed') {
+                throw new Error(data.message || '取得処理でエラーが発生しました。');
+            }
+
+            if (Date.now() - startedAt > maxWaitMs) {
+                throw new Error('取得処理が長時間終わりません。処理自体はサーバー側で継続しているため、少し時間を置いてから確認画面を開いてください。');
+            }
+
+            onProgress(Math.floor((Date.now() - startedAt) / 1000));
+            await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
+        }
+    }
+
+    document.querySelectorAll('.archive-import-fetch-form').forEach(function (form) {
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            const button = form.querySelector('button[type="submit"]');
+            const originalText = button.textContent;
+
+            button.disabled = true;
+            button.textContent = '取得を開始しています...';
+
+            try {
+                const startResponse = await fetch(form.action, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' },
+                    body: new FormData(form),
+                });
+
+                const startData = await startResponse.json().catch(() => ({}));
+
+                if (!startResponse.ok) {
+                    const messages = startData.errors
+                        ? Object.values(startData.errors).flat().join('\n')
+                        : (startData.message || '取得の開始に失敗しました。時間を置いて再度お試しください。');
+
+                    throw new Error(messages);
+                }
+
+                const statusUrl = importConfig.fetchStatusUrlTemplate.replace('__TOKEN__', startData.token);
+
+                await pollFetchStatus(statusUrl, function (elapsedSeconds) {
+                    button.textContent = `取得中...(${elapsedSeconds}秒経過)`;
+                });
+
+                window.location.href = `${importConfig.reviewUrl}?fetch_token=${encodeURIComponent(startData.token)}`;
+            } catch (error) {
+                alert(error.message || '取得に失敗しました。時間を置いて再度お試しください。');
+                button.disabled = false;
+                button.textContent = originalText;
+            }
+        });
     });
 });
 </script>

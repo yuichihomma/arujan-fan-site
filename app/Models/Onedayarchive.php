@@ -35,16 +35,4 @@ class Onedayarchive extends Model
             ->whereHas('members')
             ->exists();
     }
-
-    /**
-     * 特別回として登録済みかどうか。特別回が優先されるため、
-     * 通常アーカイブ編集画面ではこれが真の日付を弾く。
-     */
-    public function hasSpecialSection(): bool
-    {
-        return $this->sections()
-            ->where('section_type', 'special')
-            ->whereHas('members')
-            ->exists();
-    }
 }
