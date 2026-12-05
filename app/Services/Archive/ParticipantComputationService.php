@@ -320,7 +320,8 @@ class ParticipantComputationService
      * 名前の記載を起点にする extractParticipantsFromVideoUrl() とは異なり、本人のチャンネルを
      * その日1日分($eventDayStart〜翌9時)の範囲で直接検索する。URLが1件も登録されていない
      * 特別回でも、参加者さえ選択済みであれば使える。
-     * 誤爆防止のため、本人の配信がちょうど1件だけ見つかった場合のみ返す（findSingleMemberVideoForDayと同じ）。
+     * 誤爆防止のため、本人の「アルジャン」タグ付き配信がちょうど1件だけ見つかった場合のみ返す
+     * （findSingleMemberVideoForDayと同じ）。
      */
     public function findMemberVideoForDate(Member $member, Carbon $eventDayStart): ?array
     {
@@ -417,7 +418,7 @@ class ParticipantComputationService
             // ゲームジャンル一致（その日1日分の範囲）による代替検証にフォールバックする。
             // 特別回のgame_genreは実在のゲーム名ではなくイベント名（例:「アルジャン大運動会」）の
             // ことが多く、その場合ジャンル一致は原理的に成立しない。その場合はさらに、
-            // 本人の配信（プラットフォーム横断）がその日1件だけ見つかれば、それを裏付けとみなす。
+            // 本人の「アルジャン」タグ付き配信がその日1件だけ見つかれば、それを裏付けとみなす。
             $matchedVideo = array_key_exists($sectionType, SectionTimeWindows::WINDOWS_MINUTES)
                 ? $this->findMemberVideoInWindow($candidate, $sectionType, $from, $to)
                 : (($gameGenre ? $this->findMemberVideoByGenre($candidate, $gameGenre, $from, $to) : null)
@@ -546,9 +547,13 @@ class ParticipantComputationService
     /**
      * findMemberVideoByGenre()がゲームジャンル不一致で確定できなかった場合の最終フォールバック。
      * special等、時間帯の定義もジャンルによる絞り込みも効かないsection_type向けに、
-     * 本人の配信（プラットフォーム横断）をその日1日分($from〜$to)の範囲で集め、
+     * 本人の「アルジャン」タグ付き配信（プラットフォーム横断）をその日1日分($from〜$to)の範囲で集め、
      * ちょうど1件だけ見つかった場合のみそれを本人の配信と確定させる（findMemberVideoInWindowと
      * 同じ「候補が1件に特定できた場合のみ」誤爆防止ルール）。0件・複数件のときはnull。
+     *
+     * 時間帯もジャンルも使えない分、タグは必須にする。タグを見ないと、概要欄に名前が載っているだけで
+     * 本人は配信していない人の、同じ日の無関係なソロ配信（例:「雀魂やります」）を裏付けと誤認する
+     * （2026-07-15のソロ配信誤登録と同じ種類の誤爆）。
      */
     private function findSingleMemberVideoForDay(Member $member, Carbon $from, Carbon $to): ?array
     {
@@ -560,7 +565,7 @@ class ParticipantComputationService
             }
 
             try {
-                $videos = $videos->merge($fetcher->fetchCandidates($member, $from, $to, false));
+                $videos = $videos->merge($fetcher->fetchCandidates($member, $from, $to, true));
             } catch (Throwable $exception) {
                 Log::warning('ParticipantComputationService: findSingleMemberVideoForDay fetch failed', [
                     'member_id' => $member->id,

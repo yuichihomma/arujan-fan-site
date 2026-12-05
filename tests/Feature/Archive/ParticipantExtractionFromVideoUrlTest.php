@@ -46,6 +46,12 @@ class ParticipantExtractionFromVideoUrlTest extends TestCase
             public function fetchCandidates(Member $member, Carbon $from, Carbon $to, bool $requireArujanTag = true): Collection
             {
                 return collect($this->videosByMemberId->get($member->id, []))
+                    // 本物のYoutubeArchiveFetcherと同じく、$requireArujanTag=trueなら
+                    // タイトルか概要欄に「アルジャン」を含む動画だけを返す。
+                    ->when($requireArujanTag, fn (Collection $videos) => $videos->filter(
+                        fn (array $video) => str_contains($video['title'] ?? '', 'アルジャン')
+                            || str_contains($video['description'] ?? '', 'アルジャン')
+                    ))
                     ->map(fn (array $video) => array_merge($video, [
                         'platform' => 'youtube',
                         'member_id' => $member->id,
@@ -349,5 +355,55 @@ class ParticipantExtractionFromVideoUrlTest extends TestCase
 
         $this->assertSame([], $result['members']);
         $this->assertSame(['ナツピョン'], collect($result['unverified_names'])->pluck('name')->all());
+    }
+
+    public function test_special_section_without_game_genre_verifies_single_arujan_tagged_stream(): void
+    {
+        $uploader = Member::create(['name' => 'オシオン', 'youtube_channel_id' => 'UC_uploader']);
+        $named = Member::create(['name' => 'ナツピョン', 'youtube_channel_id' => 'UC_named']);
+
+        $eventDayStart = Carbon::parse('2026-07-15 00:00:00');
+
+        // その日の本人の配信は2本あるが、「アルジャン」タグ付きは大会の1本だけ。
+        $fetcher = $this->makeFetcher(
+            ['https://youtu.be/v1' => ['title' => '特別回', 'description' => '今日のメンバー：オシオン、ナツピョン']],
+            collect([
+                $named->id => [
+                    [
+                        'video_id' => 'solo1',
+                        'url' => 'https://youtu.be/solo1',
+                        'title' => '朝活雑談',
+                        'description' => '',
+                        'published_at' => $eventDayStart->copy()->setTime(9, 0),
+                        'duration_seconds' => 3600,
+                        'is_live_archive' => true,
+                        'date' => $eventDayStart->toDateString(),
+                    ],
+                    [
+                        'video_id' => 'event1',
+                        'url' => 'https://youtu.be/event1',
+                        'title' => '【#アルジャン】大運動会',
+                        'description' => '',
+                        'published_at' => $eventDayStart->copy()->setTime(20, 0),
+                        'duration_seconds' => 7200,
+                        'is_live_archive' => true,
+                        'date' => $eventDayStart->toDateString(),
+                    ],
+                ],
+            ])
+        );
+        $service = $this->makeService($fetcher);
+
+        $result = $service->extractParticipantsFromVideoUrl(
+            'https://youtu.be/v1',
+            'special',
+            $eventDayStart,
+            $uploader->id,
+            [],
+            null // ゲームジャンル未入力（イベント名だけの特別回）
+        );
+
+        $this->assertSame(['https://youtu.be/event1'], collect($result['members'])->pluck('video_url')->all());
+        $this->assertSame([], $result['unverified_names']);
     }
 }
