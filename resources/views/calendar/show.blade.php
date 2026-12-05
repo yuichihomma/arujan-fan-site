@@ -123,6 +123,7 @@
                                                     @php
                                                         $archiveUrl = $member->pivot->video_url ?? null;
                                                         $urlExpired = (bool) ($member->pivot->url_expired ?? false);
+                                                        $membersOnly = (bool) ($member->pivot->members_only ?? false);
                                                     @endphp
 
                                                     <div class="rounded-lg bg-gray-50 px-3 py-2">
@@ -139,6 +140,8 @@
                                                             </a>
                                                         @elseif($urlExpired)
                                                             <span class="block text-gray-500">URL有効期限切れのためアーカイブなし</span>
+                                                        @elseif($membersOnly)
+                                                            <span class="block text-gray-500">メンバー限定配信のためアーカイブURL非公開</span>
                                                         @else
                                                             <span class="text-gray-400">アーカイブURL未登録</span>
                                                         @endif

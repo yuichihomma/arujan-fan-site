@@ -10,6 +10,7 @@ class ArchiveSection extends Model
         'onedayarchive_id',
         'section_type',
         'game_genre',
+        'tournament_name',
         'section_title',
     ];
 
@@ -23,7 +24,7 @@ class ArchiveSection extends Model
     public function members()
 {
     return $this->belongsToMany(Member::class, 'archive_section_member')
-        ->withPivot('video_url', 'needs_review', 'review_reason', 'no_stream', 'url_expired')
+        ->withPivot('video_url', 'needs_review', 'review_reason', 'no_stream', 'url_expired', 'members_only')
         ->withTimestamps();
 }
 }
