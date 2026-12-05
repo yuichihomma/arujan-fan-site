@@ -78,6 +78,18 @@ class GameSeeder extends Seeder
             'PRATFALL',
             'Vampire Crawlers',
             'Climber Animals: Together',
+            'Need 4 Speed',
+            'MXGP2019',
+            '雑談・その他',
+            'PUBG',
+            'FallGuys',
+            'CLABGAME',
+            'First Class Trouble',
+            'マリオパーティー',
+            'Friday the 13th',
+            'ボードゲーム',
+            'Goose Goose Duck',
+            'Blazing Sails',
 
 
 
