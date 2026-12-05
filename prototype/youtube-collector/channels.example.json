@@ -1,0 +1,4 @@
+[
+  { "name": "メンバー名", "channel_ids": ["UCxxxxxxxxxxxxxxxxxxxxxx"] },
+  { "name": "サブチャンネルもあるメンバー", "channel_ids": ["UCxxxxxxxxxxxxxxxxxxxxxx", "UCyyyyyyyyyyyyyyyyyyyyyy"] }
+]
