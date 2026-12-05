@@ -14,10 +14,13 @@ import (
 var jst = time.FixedZone("JST", 9*60*60)
 
 // eventDate は開始時刻（JST）から「どの日のアルジャンか」を推定する。
-// 既存のGAS（guessEventDate_）と同じく、16時より前に始まったものは前日のイベント扱い。
+// 1日のイベントは当日の朝8時〜翌朝8時（SectionTimeWindowsの4次会の終わりが翌8:00）とみなし、
+// 8時より前に始まったものだけを前日の深夜帯として扱う。
+// 昼に始まる配信（0次会の前倒し・昼開催の特別回など）は当日扱いにする。
+// 以前は16時区切りにしていたが、2026-02-21 14:12開始の0次会が前日扱いになっていた。
 func eventDate(start time.Time) string {
 	t := start.In(jst)
-	if t.Hour() < 16 {
+	if t.Hour() < 8 {
 		t = t.AddDate(0, 0, -1)
 	}
 	return t.Format("2006-01-02")

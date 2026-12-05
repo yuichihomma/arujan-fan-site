@@ -162,9 +162,9 @@ function fetchChannelEntries_(channelId) {
 }
 
 /**
- * 公開(配信開始)時刻から、本家アプリのSectionTimeWindows（イベント当日16:00〜翌8:00を
- * 1日の区分とみなすルール）に合わせて「どの日のイベントか」を目安として推定する。
- * 0:00〜15:59に公開された動画は前日のイベント扱いとする。
+ * 公開(配信開始)時刻から「どの日のイベントか」を目安として推定する。
+ * 本家アプリのSectionTimeWindowsの4次会が翌8:00までのため、0:00〜7:59に公開された動画は
+ * 前日のイベント扱いとし、8:00以降は当日扱いとする（昼に始まる0次会・特別回を前日にしないため）。
  * あくまで目安であり、本番タブへ転記する際に人が最終確認すること
  * （日付の境界をまたいで配信するケースなど、機械的な推定では判断を誤ることがある）。
  */
@@ -173,7 +173,7 @@ function guessEventDate_(publishedDate) {
   var jstDateString = Utilities.formatDate(publishedDate, 'Asia/Tokyo', 'yyyy/MM/dd');
   var eventDate = new Date(jstDateString);
 
-  if (hour < 16) {
+  if (hour < 8) {
     eventDate.setDate(eventDate.getDate() - 1);
   }
 
