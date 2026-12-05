@@ -50,7 +50,17 @@ class AdminSpecialArchiveController extends Controller
         $date = $validated['event_date'];
         $archive = Onedayarchive::where('event_date', $date)->first();
 
-        if ($archive && $archive->hasNonSpecialContent()) {
+        // 既にこの日付に特別回（参加者あり）が存在する場合、この画面は「追加登録」として使われる。
+        $existingSpecialSection = $archive
+            ?->sections()
+            ->where('section_type', 'special')
+            ->whereHas('members')
+            ->first();
+
+        // 通常アーカイブしか無い日付に特別回を新しく立てることは引き続き拒否する。
+        // ただし通常アーカイブ編集画面は特別回のある日付でも保存できるため、既存の特別回への
+        // 追加登録まで拒否すると、通常回を保存した後は特別回に参加者を足せなくなってしまう。
+        if (!$existingSpecialSection && $archive && $archive->hasNonSpecialContent()) {
             throw ValidationException::withMessages([
                 'event_date' => "{$date} は通常アーカイブとして既に登録されているため、特別回として登録できません。",
             ]);
@@ -67,14 +77,7 @@ class AdminSpecialArchiveController extends Controller
         }
 
         // メインメンバー2人以上の制約は、新規に特別回を立てる誤登録を防ぐためのもの。
-        // 既にこの日付に特別回（参加者あり）が存在する場合は、この画面は「追加登録」として
-        // 使われるため、1人だけの追加もできるようにこの制約を適用しない。
-        $existingSpecialSection = $archive
-            ?->sections()
-            ->where('section_type', 'special')
-            ->whereHas('members')
-            ->first();
-
+        // 追加登録の場合は1人だけの追加もできるように、この制約を適用しない。
         if (!$existingSpecialSection && !Member::hasEnoughMainMembers($selectedIds)) {
             throw ValidationException::withMessages([
                 'members' => 'アルジャンのメインメンバーが2人以上いないと登録できません。',
