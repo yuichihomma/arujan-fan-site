@@ -3,18 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{if .Title}}{{.Title}} | {{end}}アルジャン アーカイブ</title>
+  <title>{{if .Title}}{{.Title}} | {{end}}アルジャンファンサイト</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="site-header">
-    <a class="site-title" href="/">アルジャン アーカイブ</a>
-    <nav><a href="/">トップ</a><a href="/members/">メンバー</a></nav>
+    <a class="brand" href="/">
+      <span class="logo" aria-hidden="true">ア</span>
+      <span>
+        <span class="brand-title">アルジャンファンサイト</span>
+        <span class="brand-sub">非公式応援サイト アーカイブ検索</span>
+      </span>
+    </a>
   </header>
-  <main>
+  <div class="page">
+    <nav class="menu card-soft" aria-label="メニュー">
+      <h2 class="menu-title">メニュー</h2>
+      <a class="menu-link" href="/">TOP</a>
+      {{if .LatestMonth}}<a class="menu-link" href="{{monthURL .LatestMonth}}">{{monthLabel .LatestMonth}}のアーカイブ</a>{{end}}
+      <a class="menu-link" href="/members/">参加者一覧</a>
+    </nav>
+    <main class="content card">
 {{template "content" .Body}}
-  </main>
-  <footer class="site-footer">非公式のファンサイトです。動画の権利は各配信者に帰属します。</footer>
+    </main>
+  </div>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <h2>このサイトについて</h2>
+      <p>アルジャンを応援する非公式のファンサイトです。公式とは関係ありません。</p>
+      <p>動画はYouTubeへのリンクです。動画やサムネイルの著作権は、それぞれの投稿者にあります。</p>
+      <p class="copyright">© 2026 Arujan Fan Site</p>
+    </div>
+  </footer>
 </body>
 </html>
 {{end}}

@@ -12,6 +12,7 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"net/url"
 	"os"
 	"path"
@@ -22,7 +23,7 @@ import (
 	"time"
 )
 
-//go:embed templates/*.html templates/style.css
+//go:embed templates/*.html templates/style.css static
 var assets embed.FS
 
 // LatestDays はトップに出す、最近の開催日の数。
@@ -159,8 +160,9 @@ func (s *Site) funcs() template.FuncMap {
 // ---- ページ ----
 
 type page struct {
-	Title string
-	Body  any
+	Title       string
+	Body        any
+	LatestMonth string // メニューの「最新の月のアーカイブ」
 }
 
 type yearMonths struct {
@@ -212,6 +214,7 @@ func (s *Site) Build(out string) (int, error) {
 		if _, err := t.ParseFS(assets, "templates/"+name); err != nil {
 			return err
 		}
+		p.LatestMonth = s.Data.Months[len(s.Data.Months)-1].Month
 		var buf bytes.Buffer
 		if err := t.ExecuteTemplate(&buf, "layout", p); err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
@@ -299,7 +302,20 @@ func (s *Site) Build(out string) (int, error) {
 	if err != nil {
 		return count, err
 	}
-	return count, writeFile(filepath.Join(out, "style.css"), css)
+	if err := writeFile(filepath.Join(out, "style.css"), css); err != nil {
+		return count, err
+	}
+	// 画像など（static/ の中身をそのまま out へ）
+	return count, fs.WalkDir(assets, "static", func(p string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		b, err := assets.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return writeFile(filepath.Join(out, strings.TrimPrefix(p, "static/")), b)
+	})
 }
 
 func writeFile(p string, b []byte) error {

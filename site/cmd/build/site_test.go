@@ -99,7 +99,9 @@ func TestBuildPages(t *testing.T) {
 	mustContain(t, top, "トップ",
 		`href="/archives/2026-12-03/"`, "2026年12月3日（木）", // 最近の配信は新しい順
 		`href="/archives/2026-12/"`, "2026年12月", "2026年",
-		"/style.css")
+		"/style.css", "/images/main-visual.jpg",
+		"アルジャンファンサイト", "非公式応援サイト アーカイブ検索", "このサイトについて",
+		`href="/members/"`, "2026年12月のアーカイブ") // メニューの最新の月
 	if strings.Contains(top, "2026-11-30/") {
 		t.Error("配信なしの日が「最近の配信」に出ている")
 	}
@@ -134,8 +136,10 @@ func TestBuildPages(t *testing.T) {
 	mustContain(t, read(t, out, "members/1/index.html"), "メンバーごと",
 		"参加した配信（2回）", "https://www.youtube.com/@ryomo", `href="/archives/2026-12-03/"`)
 
-	if _, err := os.Stat(filepath.Join(out, "style.css")); err != nil {
-		t.Error("style.css が無い")
+	for _, f := range []string{"style.css", "images/main-visual.jpg"} {
+		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
+			t.Errorf("%s が無い", f)
+		}
 	}
 }
 
