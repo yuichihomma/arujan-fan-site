@@ -461,6 +461,7 @@
    - 済み（2026-12-06）。push から約20秒で、OIDCで入ったActionsがS3に `index.html` を置き、CloudFrontのキャッシュ削除まで動いた。
 4. 同じ定義で PRD を作る。
 5. 旧DBからのJSON書き出しと、Goのサイト生成を作る（中身は13章）。
+   - 済み（2026-12-06）。`site:export`（[docs/rules/08-site-export.md](../rules/08-site-export.md)）と `site/cmd/build`。STGに1,553ページを出した（push から約70秒）。
 
 ## 13. 公開サイトの中身
 
