@@ -26,8 +26,11 @@ type Video struct {
 type Archive struct {
 	ChannelID  string `json:"channel_id"`
 	MemberName string `json:"member_name"`
-	// Complete がtrueなら、過去分を最後のページまで取り終えている。
+	// Complete がtrueなら、過去分を取り終えている（最後のページまで、または BackfilledSince まで）。
 	Complete bool `json:"complete"`
+	// BackfilledSince が空でなければ、過去分はこの日付までで遡りを止めている。
+	// これより古い動画が必要になったら、このファイルを消して取り直す。
+	BackfilledSince string `json:"backfilled_since,omitempty"`
 	// NextPageToken は過去分取得の再開位置。途中で止まっても次回ここから続ける。
 	NextPageToken string  `json:"next_page_token,omitempty"`
 	LastRunAt     string  `json:"last_run_at,omitempty"`

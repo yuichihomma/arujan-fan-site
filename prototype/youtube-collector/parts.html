@@ -1,0 +1,146 @@
+{{define "style"}}
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --line:#dde1e6; --muted:#667; --ok:#1f8a4c; --ng:#b3261e; --hold:#a86b00; --flag:#c2410c; --accent:#1d5fd1; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Hiragino Sans", sans-serif; background:var(--bg); color:#222; font-size:14px; }
+  header { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--line); padding:10px 16px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  header h1 { font-size:16px; margin:0 8px 0 0; }
+  header nav a { margin-right:10px; }
+  header label { display:flex; gap:4px; align-items:center; }
+  header input[type=search], header input[type=date] { padding:4px 6px; border:1px solid var(--line); border-radius:6px; }
+  .progress { margin-left:auto; color:var(--muted); }
+  .progress b { color:#222; }
+  a { color:var(--accent); }
+  a.btn, button { font:inherit; cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:6px; padding:4px 10px; text-decoration:none; color:#222; }
+  main { max-width:1100px; margin:0 auto; padding:16px; }
+  .note { color:var(--muted); font-size:13px; margin:0 0 12px; }
+  .group { background:var(--card); border:1px solid var(--line); border-radius:10px; margin-bottom:16px; overflow:hidden; }
+  .group > h2 { margin:0; padding:10px 14px; font-size:15px; background:#eef1f5; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .group > h2 .db { font-weight:normal; color:var(--muted); font-size:13px; }
+  .group > h2 button { margin-left:auto; font-size:12px; }
+  .row { display:grid; grid-template-columns: 240px 1fr; gap:14px; padding:12px 14px; border-top:1px solid var(--line); border-left:5px solid transparent; background:#fff; }
+  .row.v-承認 { border-left-color:var(--ok); background:#f2fbf5; }
+  .row.v-却下 { border-left-color:var(--ng); background:#fdf3f2; }
+  .row.v-保留 { border-left-color:var(--hold); background:#fff9ec; }
+  .thumb img, .thumb iframe { width:240px; height:135px; border-radius:6px; display:block; border:0; background:#ddd; object-fit:cover; }
+  .thumb .play { margin-top:4px; font-size:12px; }
+  .title { font-weight:600; margin-bottom:4px; }
+  .meta { color:var(--muted); margin-bottom:6px; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; margin-right:6px; border:1px solid currentColor; }
+  .badge.p-アルジャン { color:var(--ok); }
+  .badge.p-要確認 { color:var(--flag); }
+  .flags { color:var(--flag); font-size:13px; }
+  .reasons { color:var(--muted); font-size:13px; margin:4px 0 8px; }
+  .edit { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .edit select { padding:3px; }
+  .edit input.names { flex:1 1 320px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; }
+  .actions { display:flex; gap:6px; margin-top:8px; align-items:center; flex-wrap:wrap; }
+  .actions .ok { border-color:var(--ok); color:var(--ok); }
+  .actions .ng { border-color:var(--ng); color:var(--ng); }
+  .actions .hold { border-color:var(--hold); color:var(--hold); }
+  .actions .state { margin-left:8px; font-size:12px; color:var(--muted); }
+  .hidden { display:none !important; }
+  table.sheet { width:100%; border-collapse:separate; border-spacing:0; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  table.sheet th, table.sheet td { border-top:1px solid var(--line); padding:10px 12px; text-align:left; vertical-align:top; }
+  table.sheet thead th { background:#eef1f5; border-top:0; font-size:13px; }
+  table.sheet td.kind { font-weight:700; white-space:nowrap; }
+  .people { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:3px; }
+  .people .st { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 4px; margin-left:4px; }
+  .people .pending { color:var(--ok); font-weight:600; }
+  .people .pending .st { color:var(--ok); border-color:var(--ok); }
+  .cand-btn.has { border-color:var(--accent); color:var(--accent); background:#eef4ff; }
+  .cand-btn.todo { font-weight:700; }
+  dialog { width:min(1000px, 96vw); max-height:90vh; border:1px solid var(--line); border-radius:12px; padding:0; }
+  dialog::backdrop { background:rgba(0,0,0,.35); }
+  dialog .dhead { position:sticky; top:0; background:#fff; z-index:1; padding:12px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; }
+  dialog .dhead h3 { margin:0; font-size:15px; }
+  dialog .dhead button { margin-left:auto; }
+  table.days { width:100%; border-collapse:collapse; background:#fff; }
+  table.days th, table.days td { border-bottom:1px solid var(--line); padding:6px 10px; text-align:left; }
+  table.days td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  table.days tr.todo td.cand { color:var(--flag); font-weight:700; }
+  @media (max-width:700px) { .row { grid-template-columns:1fr; } }
+</style>
+{{end}}
+
+{{define "card"}}
+<div class="row{{if .Decided}} v-{{.Decision.Verdict}}{{end}}" data-id="{{.VideoID}}" data-proposal="{{.Proposal}}"
+     data-search="{{.Member}} {{.Title}} {{.Participants}}" data-decided="{{if .Decided}}1{{end}}">
+  <div class="thumb">
+    <a href="{{.URL}}" target="_blank" rel="noopener"><img loading="lazy" src="https://i.ytimg.com/vi/{{.VideoID}}/mqdefault.jpg" alt=""></a>
+    <button type="button" class="play">ここで再生</button>
+  </div>
+  <div>
+    <div class="title"><a href="{{.URL}}" target="_blank" rel="noopener">{{.Title}}</a></div>
+    <div class="meta">{{.Member}} ・ 開始 {{.Start}} ・ 長さ {{if .Duration}}{{.Duration}}{{else}}不明{{end}}</div>
+    <div><span class="badge p-{{.Proposal}}">案: {{.Proposal}}</span>{{if .Flags}}<span class="flags">{{.Flags}}</span>{{end}}</div>
+    <div class="reasons">{{.Reasons}}</div>
+    <div class="edit">
+      <label>枠
+        <select class="section">
+          {{$cur := .Section}}{{if .Decided}}{{$cur = .Decision.Section}}{{end}}
+          {{range sections}}<option{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
+        </select>
+      </label>
+      <input class="names" value="{{if .Decided}}{{.Decision.Participants}}{{else}}{{.Participants}}{{end}}" title="参加者（「、」区切り）">
+    </div>
+    <div class="actions">
+      <button type="button" class="ok" data-v="承認">承認</button>
+      <button type="button" class="ng" data-v="却下">却下</button>
+      <button type="button" class="hold" data-v="保留">保留</button>
+      <button type="button" data-v="">取り消し</button>
+      <span class="state">{{if .Decided}}{{.Decision.Verdict}}（{{.Decision.UpdatedAt}}）{{end}}</span>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "script"}}
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+let changed = false;
+
+async function decide(row, verdict) {
+  const body = { id: row.dataset.id, verdict, section: $('.section', row).value, participants: $('.names', row).value };
+  const state = $('.state', row);
+  state.textContent = '保存中…';
+  try {
+    const res = await fetch('/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    row.className = 'row' + (verdict ? ' v-' + verdict : '');
+    row.dataset.decided = verdict ? '1' : '';
+    state.textContent = verdict ? verdict + '（保存済み）' : '';
+    const d = $('#decided'); if (d) d.textContent = data.decided;
+    changed = true;
+  } catch (e) {
+    state.textContent = '保存に失敗: ' + e.message;
+  }
+}
+
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const row = b.closest('.row');
+  if (b.matches('.actions button')) {
+    await decide(row, b.dataset.v);
+    if (b.dataset.v && window.applyFilters) setTimeout(applyFilters, 400);
+  } else if (b.matches('.play')) {
+    b.closest('.thumb').innerHTML = '<iframe allow="autoplay; encrypted-media" allowfullscreen src="https://www.youtube-nocookie.com/embed/' +
+      encodeURIComponent(row.dataset.id) + '?autoplay=1"></iframe>';
+  } else if (b.matches('.approve-all')) {
+    const rows = $$('.row', b.closest('.group, dialog')).filter(r => !r.classList.contains('hidden'));
+    if (!confirm(rows.length + '件を承認します（枠と参加者は今の入力のまま）')) return;
+    for (const r of rows) await decide(r, '承認');
+    if (window.applyFilters) applyFilters();
+  } else if (b.dataset.open) {
+    $('#' + b.dataset.open).showModal();
+  } else if (b.matches('.close')) {
+    b.closest('dialog').close();
+  }
+});
+// ポップアップを閉じたら、表（保存待ち・候補の数）を最新にする
+$$('dialog').forEach(d => d.addEventListener('close', () => { if (changed) location.reload(); }));
+</script>
+{{end}}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>アーカイブ編集</title>
+{{template "style"}}
+</head>
+<body>
+<header>
+  <h1>アーカイブ編集</h1>
+  <nav><a href="/list">候補の一覧</a></nav>
+  <label><input type="checkbox" id="f-cand" checked>候補がある日だけ</label>
+  <label><input type="checkbox" id="f-todo">未判定がある日だけ</label>
+  <label>月 <input type="search" id="f-q" placeholder="例: 2026-12"></label>
+  <span class="progress">判定済み <b>{{.Decided}}</b> / 候補 {{.Total}}（表示中 <b id="shown">-</b>日）</span>
+  <a class="btn" href="/export.csv">結果をCSVで保存</a>
+</header>
+<main>
+<p class="note">確定データの読み込み元: {{if .Source}}{{.Source}}（読むだけ。スプシにつないだら「確定に保存」で書き込む）{{else}}なし{{end}}</p>
+<table class="days">
+  <thead><tr><th>日付</th><th>状態</th><th class="num">区切り</th><th class="num">確定済みの参加</th><th class="num">候補</th><th class="num">未判定</th><th class="num">承認（保存待ち）</th></tr></thead>
+  <tbody>
+  {{range .Days}}
+  <tr data-date="{{.Date}}" data-cand="{{.Candidates}}" data-todo="{{.Undecided}}"{{if .Undecided}} class="todo"{{end}}>
+    <td><a href="/day/{{.Date}}">{{.Date}}</a></td>
+    <td>{{.State}}</td>
+    <td class="num">{{.Sections}}</td>
+    <td class="num">{{.Parts}}</td>
+    <td class="num">{{.Candidates}}</td>
+    <td class="num cand">{{.Undecided}}</td>
+    <td class="num">{{.Approved}}</td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+</main>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+function applyFilters() {
+  const cand = $('#f-cand').checked, todo = $('#f-todo').checked, q = $('#f-q').value.trim();
+  let shown = 0;
+  for (const r of $$('tbody tr')) {
+    const ok = (!cand || r.dataset.cand !== '0') && (!todo || r.dataset.todo !== '0') && (!q || r.dataset.date.startsWith(q));
+    r.classList.toggle('hidden', !ok);
+    if (ok) shown++;
+  }
+  $('#shown').textContent = shown;
+}
+$$('header input').forEach(i => i.addEventListener('input', applyFilters));
+applyFilters();
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Date}} の編集</title>
+{{template "style"}}
+</head>
+<body>
+<header>
+  <h1>{{.Date}} の編集</h1>
+  <nav>
+    <a href="/">一覧へ戻る</a>
+    {{if .Prev}}<a href="/day/{{.Prev}}">← {{.Prev}}</a>{{end}}
+    {{if .Next}}<a href="/day/{{.Next}}">{{.Next}} →</a>{{end}}
+  </nav>
+  <span class="progress">状態: <b>{{if .Day.State}}{{.Day.State}}{{else}}未登録{{end}}</b></span>
+</header>
+<main>
+{{if or .Day.OfficialURL .Day.EditedURL}}
+<p class="note">
+  {{if .Day.OfficialURL}}公式配信: <a href="{{.Day.OfficialURL}}" target="_blank" rel="noopener">{{if .Day.OfficialTitle}}{{.Day.OfficialTitle}}{{else}}{{.Day.OfficialURL}}{{end}}</a>　{{end}}
+  {{if .Day.EditedURL}}公式編集動画: <a href="{{.Day.EditedURL}}" target="_blank" rel="noopener">{{if .Day.EditedTitle}}{{.Day.EditedTitle}}{{else}}{{.Day.EditedURL}}{{end}}</a>{{end}}
+</p>
+{{end}}
+<table class="sheet">
+  <thead><tr><th>区分</th><th>ゲーム</th><th>参加者</th><th>候補</th></tr></thead>
+  <tbody>
+  {{range .Kinds}}
+  <tr>
+    <td class="kind">{{.Kind}}</td>
+    <td>{{if .Section.GameName}}{{.Section.GameName}}{{else if .Section.ID}}<span class="note">未設定</span>{{else}}<span class="note">区切りなし</span>{{end}}
+        {{if .Section.Tournament}}<div class="note">{{.Section.Tournament}}</div>{{end}}</td>
+    <td>
+      <ul class="people">
+        {{range .Parts}}<li>{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{.Name}}</a>{{else}}{{.Name}}{{end}}<span class="st">{{.State}}</span>{{if .Memo}} <span class="note">{{.Memo}}</span>{{end}}</li>{{end}}
+        {{range .Pending}}<li class="pending">{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{.Name}}</a>{{else}}{{.Name}}{{end}}<span class="st">{{.State}}</span></li>{{end}}
+        {{if not (or .Parts .Pending)}}<li class="note">なし</li>{{end}}
+      </ul>
+    </td>
+    <td>
+      {{if .Cards}}
+      <button type="button" class="cand-btn has{{if .Undecided}} todo{{end}}" data-open="dlg-{{.Index}}">候補 {{len .Cards}}件{{if .Undecided}}（未判定 {{.Undecided}}）{{end}}</button>
+      <dialog id="dlg-{{.Index}}">
+        <div class="dhead"><h3>{{$.Date}} {{.Kind}} の候補</h3>
+          <button type="button" class="approve-all">全部承認</button>
+          <button type="button" class="close">閉じる</button></div>
+        {{range .Cards}}{{template "card" .}}{{end}}
+      </dialog>
+      {{else}}<span class="note">なし</span>{{end}}
+    </td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+<p class="note">緑の太字は、判定画面で承認してまだ確定データに保存していないもの（保存待ち）。枠を変えて承認した候補は、閉じたあと変えた先の枠に移る。</p>
+</main>
+{{template "script"}}
+</body>
+</html>

@@ -1,3 +1,9 @@
 data/
 channels.json
 candidates.csv
+channels-sub.json
+candidates-new.csv
+candidates-registered.csv
+candidates-review.csv
+review-decisions.json
+review-result.csv

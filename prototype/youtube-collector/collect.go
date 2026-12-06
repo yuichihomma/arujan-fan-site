@@ -12,19 +12,26 @@ import (
 // Collector は1チャンネルずつ「全動画リスト」を取って保存する。
 //
 // 方針: 1回だけ全部取って保存し、二度と同じページを取りに行かない。
-//   - 初回（過去分）: アップロード再生リストを最後のページまでめくる。1ページごとに保存し、
-//     予算切れで止まったら次回その続きから再開する。
+//   - 初回（過去分）: アップロード再生リストを、Sinceより古い動画が続くところ（Sinceが空なら
+//     最後のページ）までめくる。1ページごとに保存し、予算切れで止まったら次回その続きから再開する。
 //   - 2回目以降: 先頭ページから、保存済みの動画に行き当たるまでだけめくる（通常1ユニット）。
 //   - 詳細（配信の実際の開始時刻など）は、まだ取っていない動画だけ50本ずつまとめて取る。
+//     DetailKeywordがあれば、タイトルか概要欄にそれを含む動画だけに絞る。
 type Collector struct {
 	Client  *Client
 	DataDir string
 	Log     io.Writer
 	Now     func() time.Time
+	// Since より前に公開された動画しか無くなったら、過去分の遡りを止める（ゼロ値なら止めない）。
+	Since time.Time
+	// DetailKeyword を含む動画だけ詳細を取る（空なら全動画）。絞り込みに使うタイトル・概要欄は
+	// 一覧の時点で手に入るので、詳細が要るのは候補になる動画だけ。
+	DetailKeyword string
 }
 
 // 2回目以降の取得で「ここから先は取得済み」と判断するのに必要な、既知の動画の数。
 // 予約投稿・プレミア公開で並び順が前後することがあるため、1本だけでは打ち切らない。
+// 過去分の遡りを Since で止めるときも、同じ理由で古い動画がこの本数続くまで止めない。
 const knownStopThreshold = 5
 
 func uploadsPlaylistID(channelID string) (string, error) {
@@ -87,6 +94,7 @@ func videoFromItem(title, description, snippetPublishedAt, videoID, videoPublish
 
 func (c *Collector) backfill(ctx context.Context, a *Archive, playlistID string, known map[string]bool) error {
 	restarted := false
+	consecutiveOld := 0
 	for {
 		resp, err := c.Client.ListPlaylistPage(ctx, playlistID, a.NextPageToken)
 		if errors.Is(err, ErrInvalidPageToken) && a.NextPageToken != "" && !restarted {
@@ -101,18 +109,36 @@ func (c *Collector) backfill(ctx context.Context, a *Archive, playlistID string,
 		}
 
 		added := 0
+		reachedSince := false
 		for _, item := range resp.Items {
 			id := item.ContentDetails.VideoID
-			if id == "" || known[id] {
+			if id == "" {
+				continue
+			}
+			v := videoFromItem(item.Snippet.Title, item.Snippet.Description,
+				item.Snippet.PublishedAt, id, item.ContentDetails.VideoPublishedAt)
+			if c.isBeforeSince(v) {
+				consecutiveOld++
+				if consecutiveOld >= knownStopThreshold {
+					reachedSince = true
+				}
+			} else {
+				consecutiveOld = 0
+			}
+			if known[id] {
 				continue
 			}
 			known[id] = true
-			a.Videos = append(a.Videos, videoFromItem(item.Snippet.Title, item.Snippet.Description,
-				item.Snippet.PublishedAt, id, item.ContentDetails.VideoPublishedAt))
+			a.Videos = append(a.Videos, v)
 			added++
 		}
 		a.NextPageToken = resp.NextPageToken
-		if resp.NextPageToken == "" {
+		if reachedSince {
+			// 対象期間より前まで遡り終えた。これより古いページは取りに行かない。
+			a.Complete = true
+			a.NextPageToken = ""
+			a.BackfilledSince = c.Since.Format("2006-01-02")
+		} else if resp.NextPageToken == "" {
 			a.Complete = true
 		}
 		if err := a.save(c.DataDir); err != nil {
@@ -123,6 +149,33 @@ func (c *Collector) backfill(ctx context.Context, a *Archive, playlistID string,
 			return nil
 		}
 	}
+}
+
+// isBeforeSince は、Since が設定されていて、動画の公開日時がそれより前かどうか。
+// 日時が読めない動画（非公開など）は判断材料にしない。
+func (c *Collector) isBeforeSince(v Video) bool {
+	if c.Since.IsZero() {
+		return false
+	}
+	t, err := time.Parse(time.RFC3339, v.PublishedAt)
+	if err != nil {
+		return false
+	}
+	return t.Before(c.Since)
+}
+
+// needsDetails は、この動画の詳細を取る必要があるかどうか。
+func (c *Collector) needsDetails(v Video) bool {
+	if v.DetailsFetched {
+		return false
+	}
+	if c.isBeforeSince(v) {
+		return false
+	}
+	if c.DetailKeyword == "" {
+		return true
+	}
+	return strings.Contains(v.Title, c.DetailKeyword) || strings.Contains(v.Description, c.DetailKeyword)
 }
 
 func (c *Collector) incremental(ctx context.Context, a *Archive, playlistID string, known map[string]bool) error {
@@ -170,7 +223,7 @@ func (c *Collector) fetchDetails(ctx context.Context, a *Archive) error {
 	var pending []string
 	for i, v := range a.Videos {
 		index[v.ID] = i
-		if !v.DetailsFetched {
+		if c.needsDetails(v) {
 			pending = append(pending, v.ID)
 		}
 	}

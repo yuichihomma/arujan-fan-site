@@ -19,12 +19,13 @@ type fakeYouTube struct {
 	mu          sync.Mutex
 	videos      []string // 新しい順の動画ID
 	unavailable map[string]bool
+	old         map[string]bool // trueの動画は2020年公開として返す（それ以外は2026-07-15）
 	calls       map[string]int
 	quotaAfter  int // 0以外なら、この回数を超えた呼び出しでquotaExceededを返す
 }
 
 func newFake(n int) *fakeYouTube {
-	f := &fakeYouTube{unavailable: map[string]bool{}, calls: map[string]int{}}
+	f := &fakeYouTube{unavailable: map[string]bool{}, old: map[string]bool{}, calls: map[string]int{}}
 	for i := n; i >= 1; i-- {
 		f.videos = append(f.videos, fmt.Sprintf("v%03d", i))
 	}
@@ -74,9 +75,13 @@ func (f *fakeYouTube) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if strings.HasSuffix(id, "0") {
 				title = "【アルジャン】Among Us " + id
 			}
+			published := "2026-07-15T13:00:00Z"
+			if f.old[id] {
+				published = "2020-01-01T13:00:00Z"
+			}
 			resp.Items = append(resp.Items, item{
-				Snippet:        map[string]string{"title": title, "description": "", "publishedAt": "2026-07-15T13:00:00Z"},
-				ContentDetails: map[string]string{"videoId": id, "videoPublishedAt": "2026-07-15T13:00:00Z"},
+				Snippet:        map[string]string{"title": title, "description": "", "publishedAt": published},
+				ContentDetails: map[string]string{"videoId": id, "videoPublishedAt": published},
 			})
 		}
 		if end < len(f.videos) {
@@ -209,6 +214,57 @@ func TestIncrementalInterruptedDoesNotLeaveGap(t *testing.T) {
 	}
 	if a, _ := loadArchive(dir, testChannel); len(a.Videos) != 70 {
 		t.Fatalf("取りこぼしがある: %d本, want 70", len(a.Videos))
+	}
+}
+
+func TestBackfillStopsAtSinceAndFetchesDetailsOnlyForKeyword(t *testing.T) {
+	// v120〜v081 は2026年、v080〜v001 は2020年の公開。1ページ目（v120〜v071）の途中から古くなる。
+	fake := newFake(120)
+	for i := 1; i <= 80; i++ {
+		fake.old[fmt.Sprintf("v%03d", i)] = true
+	}
+	srv := httptest.NewServer(fake)
+	defer srv.Close()
+	dir := t.TempDir()
+
+	col := newTestCollector(t, srv, dir, 0)
+	col.Since = time.Date(2022, 12, 1, 0, 0, 0, 0, jst)
+	col.DetailKeyword = "アルジャン"
+	if err := col.CollectChannel(context.Background(), "テスト", testChannel); err != nil {
+		t.Fatal(err)
+	}
+
+	a, _ := loadArchive(dir, testChannel)
+	if !a.Complete || a.BackfilledSince != "2022-12-01" || a.NextPageToken != "" {
+		t.Fatalf("Sinceで完了扱いになっていない: complete=%v since=%q token=%q", a.Complete, a.BackfilledSince, a.NextPageToken)
+	}
+	if len(a.Videos) != 50 {
+		t.Fatalf("2ページ目以降を取りに行っている: %d本", len(a.Videos))
+	}
+	// 詳細を取ったのは、2026年公開で「アルジャン」を含む v120, v110, v100, v090 だけ。
+	var detailed []string
+	for _, v := range a.Videos {
+		if v.DetailsFetched {
+			detailed = append(detailed, v.ID)
+		}
+	}
+	if strings.Join(detailed, ",") != "v120,v110,v100,v090" {
+		t.Fatalf("詳細を取った動画が違う: %v", detailed)
+	}
+	// 過去分1ページ + 完了直後の差分1ページ + 詳細1回 = 3ユニット
+	if col.Client.Used != 3 {
+		t.Fatalf("消費ユニット = %d, want 3", col.Client.Used)
+	}
+
+	// 2回目: 新着が無ければ差分1ページだけ。詳細を取らなかった動画を取り直しに行かない。
+	col = newTestCollector(t, srv, dir, 0)
+	col.Since = time.Date(2022, 12, 1, 0, 0, 0, 0, jst)
+	col.DetailKeyword = "アルジャン"
+	if err := col.CollectChannel(context.Background(), "テスト", testChannel); err != nil {
+		t.Fatal(err)
+	}
+	if col.Client.Used != 1 {
+		t.Fatalf("2回目の消費ユニット = %d, want 1", col.Client.Used)
 	}
 }
 

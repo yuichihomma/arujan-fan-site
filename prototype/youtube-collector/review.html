@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>候補の一覧</title>
+{{template "style"}}
+</head>
+<body>
+<header>
+  <h1>候補の一覧</h1>
+  <nav><a href="/">日付一覧へ</a></nav>
+  <label><input type="checkbox" id="f-todo" checked>未判定だけ</label>
+  <label><input type="checkbox" id="f-flag">要確認だけ</label>
+  <label>期間 <input type="date" id="f-from"> 〜 <input type="date" id="f-to"></label>
+  <label><input type="search" id="f-q" placeholder="メンバー・タイトルで絞る"></label>
+  <span class="progress">判定済み <b id="decided">{{.Decided}}</b> / {{.Total}}（表示中 <b id="shown">-</b>）</span>
+  <a class="btn" href="/export.csv">結果をCSVで保存</a>
+</header>
+<main>
+{{range .Groups}}
+<section class="group" data-date="{{.Date}}">
+  <h2><a href="/day/{{.Date}}">{{.Date}}</a> {{.Section}}
+    <span class="db">旧DBの同じ枠: {{if .DBMembers}}{{.DBMembers}}{{else}}登録なし{{end}}</span>
+    <button type="button" class="approve-all">表示中を全部承認</button>
+  </h2>
+  {{range .Rows}}{{template "card" .}}{{end}}
+</section>
+{{end}}
+</main>
+{{template "script"}}
+<script>
+function applyFilters() {
+  const todo = $('#f-todo').checked, flag = $('#f-flag').checked;
+  const from = $('#f-from').value, to = $('#f-to').value, q = $('#f-q').value.trim();
+  let shown = 0;
+  for (const g of $$('.group')) {
+    const d = g.dataset.date;
+    const inRange = (!from || d >= from) && (!to || d <= to);
+    let any = false;
+    for (const r of $$('.row', g)) {
+      const ok = inRange && (!todo || !r.dataset.decided) && (!flag || r.dataset.proposal === '要確認') &&
+        (!q || r.dataset.search.includes(q));
+      r.classList.toggle('hidden', !ok);
+      if (ok) { any = true; shown++; }
+    }
+    g.classList.toggle('hidden', !any);
+  }
+  $('#shown').textContent = shown;
+}
+$$('header input').forEach(i => i.addEventListener('input', applyFilters));
+applyFilters();
+</script>
+</body>
+</html>
