@@ -50,6 +50,7 @@ Route::middleware('admin.auth')->prefix('admin')->group(function () {
     Route::get('/archives/{date}/extract-participants-from-video/{token}', [AdminArchiveController::class, 'extractParticipantsFromVideoStatus'])->name('admin.archives.extract-participants-from-video.status');
     Route::post('/archives/{date}/mark-absent', [AdminArchiveController::class, 'markAbsent'])->name('admin.archives.mark-absent');
     Route::post('/archives/{date}/remove-member', [AdminArchiveController::class, 'removeMember'])->name('admin.archives.remove-member');
+    Route::post('/archives/{date}/candidates/{candidate}/status', [AdminArchiveController::class, 'updateCandidateStatus'])->name('admin.archives.candidates.status');
 
     Route::get('/archives/special', [AdminSpecialArchiveController::class, 'index'])->name('admin.archives.special.index');
     Route::post('/archives/special', [AdminSpecialArchiveController::class, 'store'])->name('admin.archives.special.store');

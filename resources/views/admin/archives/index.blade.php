@@ -161,6 +161,12 @@
                                         ⚠ 要確認
                                     </span>
                                 @endif
+                                @if(($day['pending_candidates'] ?? 0) > 0)
+                                    <span class="inline-flex items-center whitespace-nowrap rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700"
+                                          title="未判定の候補（設計書11.3）">
+                                        候補 {{ $day['pending_candidates'] }}
+                                    </span>
+                                @endif
                             </span>
                         </div>
 

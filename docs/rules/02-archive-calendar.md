@@ -55,11 +55,12 @@
 
 `Onedayarchive` の `official_edited_title` / `official_edited_video_url` に1日1件だけ保持（各セクションのメンバー別 `video_url` とは別物）。`official_edited_video_url` は `app/Rules/OfficialYoutubeChannelUrl.php` でバリデーションされる（`AdminArchiveController.php:171`）が、無編集版の `official_video_url` にはこのバリデーションはかかっていない。
 
-## 6. 本登録時の「メインメンバー2人以上」ルール
+## 6. 本登録時の「メインメンバー2人以上」ルール（2026-12-06に外した）
 
-`Member::hasEnoughMainMembers()`（`app/Models/Member.php:87-97`、docblock: 「セクション本登録の必須条件」）は、選択されたメンバーIDのうち `mainMemberNames()`（`52-63`, 固定7名）に該当する人数が2人以上いるかを判定する。
+`AdminArchiveController::update()` には、新規にセクションを登録するとき「1次会はメインメンバー2人以上、0次会・2次会以降はハッチャンがいるか2人以上」を要求するチェックがあったが、**2026-12-06に外した**（設計書 `docs/rebuild/design.md` 11.2）。今は日別編集画面から何人・誰でも保存できる。
 
-`AdminArchiveController::update()` のバリデーション（`176-190`）では、**新規にセクションを登録する場合のみ**この閾値を要求する。既存の入力済みセクションを編集する場合はこのチェックをスキップする（`193-194`のコメントに明記）。
+- `Member::hasEnoughMainMembers()`（`app/Models/Member.php`）は残っていて、特別回の登録（[03-special-episodes.md](03-special-episodes.md)）と `routes/console.php` のコマンドで使われている。
+- `Member::hasEnoughMembersOrHacchan()` は、この変更で**どこからも呼ばれなくなった**（コードは残っている）。
 
 ## 7. その他のコントローラ
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Jobs\ComputeArchiveParticipantsJob;
 use App\Jobs\ExtractParticipantsFromVideoJob;
+use App\Models\ArchiveCandidate;
 use App\Models\ArchiveSectionAbsentMember;
 use App\Models\Onedayarchive;
 use App\Models\ArchiveSection;
@@ -17,7 +18,6 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class AdminArchiveController extends Controller
 {
@@ -57,6 +57,14 @@ $latestDate = Onedayarchive::max('event_date');
 $minYear = min((int) $currentMonth->format('Y'), $earliestDate ? (int) Carbon::parse($earliestDate)->format('Y') : (int) $currentMonth->format('Y'));
 $maxYear = max((int) $currentMonth->format('Y'), $latestDate ? (int) Carbon::parse($latestDate)->format('Y') : (int) $currentMonth->format('Y'));
 
+// 未判定の候補がある日に件数を出す（設計書11.3）
+$pendingCandidateCounts = ArchiveCandidate::where('status', ArchiveCandidate::STATUS_PENDING)
+    ->whereBetween('event_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+    ->selectRaw('event_date, COUNT(*) as aggregate')
+    ->groupBy('event_date')
+    ->pluck('aggregate', 'event_date')
+    ->mapWithKeys(fn ($count, $date) => [Carbon::parse($date)->format('Y-m-d') => (int) $count]);
+
 $calendarDays = [];
 
 for ($day = 1; $day <= $daysInMonth; $day++) {
@@ -68,6 +76,7 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         'day' => $day,
         'date' => $date,
         'archive' => $archive,
+        'pending_candidates' => $pendingCandidateCounts->get($date, 0),
     ];
 }
         
@@ -190,8 +199,11 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         ])->values();
     });
 
+    $candidatesForJs = $this->candidatesForJs($date);
+
     return view('admin.archives.edit', compact(
         'date',
+        'candidatesForJs',
         'archive',
         'sectionsByType',
         'members',
@@ -223,38 +235,13 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             'sections.*.members.*.no_stream' => ['nullable'],
             'sections.*.members.*.url_expired' => ['nullable'],
             'sections.*.members.*.members_only' => ['nullable'],
+            // 候補ポップアップで「フォームに入れる」を押した候補。保存したときに承認にする（設計書11.2）
+            'approved_candidates' => ['nullable', 'array'],
+            'approved_candidates.*' => ['integer'],
         ]);
 
-        $existingArchive = Onedayarchive::where('event_date', $date)->first();
-
-        foreach (self::SECTION_CONFIGS as $type => $label) {
-            $selectedIds = collect($validated['sections'][$type]['members'] ?? [])
-                ->filter(fn (array $data) => !empty($data['selected']))
-                ->keys();
-
-            $existingSection = $existingArchive
-                ? $existingArchive->sections->firstWhere('section_type', $type)
-                : null;
-            $isNewRegistration = !$existingSection || $existingSection->members()->doesntExist();
-
-            // 既に参加者がいるセクションの編集（削除等）はブロックせず、
-            // 今までメンバーがいなかったセクションへの新規登録だけ人数ルールを適用する。
-            // 1次会のみメインメンバー2人以上必須。0次会・2次会以降はハッチャンがいるか、
-            // ハッチャンを除いて2人以上いれば登録できる。
-            if ($isNewRegistration && $selectedIds->isNotEmpty()) {
-                if ($type === 'primary') {
-                    if (!Member::hasEnoughMainMembers($selectedIds)) {
-                        throw ValidationException::withMessages([
-                            "sections.{$type}.members" => "{$label}: アルジャンのメインメンバーが2人以上いないとセクションを登録できません。",
-                        ]);
-                    }
-                } elseif (!Member::hasEnoughMembersOrHacchan($selectedIds)) {
-                    throw ValidationException::withMessages([
-                        "sections.{$type}.members" => "{$label}: ハッチャンがいないメンバーが1人だけだとセクションを登録できません。",
-                    ]);
-                }
-            }
-        }
+        // 人数ルール（1次会はメインメンバー2人以上など）は外した（設計書11.2、2026-12-06）。
+        // 候補は人が見て保存するので、ソロ配信が勝手に入ることはない。
 
         $archive = Onedayarchive::updateOrCreate(
             ['event_date' => $date],
@@ -279,6 +266,12 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             );
 
             $this->syncSectionMembers($section, $validated['sections'][$type]['members'] ?? []);
+        }
+
+        if (!empty($validated['approved_candidates'])) {
+            ArchiveCandidate::whereIn('id', $validated['approved_candidates'])
+                ->where('event_date', $date)
+                ->update(['status' => ArchiveCandidate::STATUS_APPROVED, 'decided_at' => now()]);
         }
 
         return redirect()
@@ -480,6 +473,83 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         $section?->members()->detach($validated['member_id']);
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * 候補ポップアップの「却下」「保留」「未判定に戻す」。押した時点で保存する（設計書11.2）。
+     * 「承認」はここでは受け付けない（フォームを保存したときだけ承認になる）。
+     */
+    public function updateCandidateStatus(Request $request, string $date, ArchiveCandidate $candidate)
+    {
+        if ($candidate->event_date->format('Y-m-d') !== $date) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:' . implode(',', [
+                ArchiveCandidate::STATUS_PENDING,
+                ArchiveCandidate::STATUS_REJECTED,
+                ArchiveCandidate::STATUS_HELD,
+            ])],
+        ]);
+
+        $candidate->update([
+            'status' => $validated['status'],
+            'decided_at' => $validated['status'] === ArchiveCandidate::STATUS_PENDING ? null : now(),
+        ]);
+
+        return response()->json([
+            'status' => $candidate->status,
+            'label' => ArchiveCandidate::STATUS_LABELS[$candidate->status],
+        ]);
+    }
+
+    /**
+     * 日別編集画面の候補ポップアップ用のデータ。区切り（pre〜fourth）ごとと、それ以外（特別回・時間帯外）に分ける。
+     */
+    private function candidatesForJs(string $date): array
+    {
+        $candidates = ArchiveCandidate::with('member')
+            ->where('event_date', $date)
+            ->orderBy('started_at')
+            ->get();
+
+        $memberNames = Member::whereIn('id', $candidates->pluck('participant_member_ids')
+                ->merge($candidates->pluck('excluded_member_ids'))->flatten()->unique()->filter())
+            ->pluck('name', 'id');
+
+        $grouped = [];
+        foreach ($candidates as $candidate) {
+            $key = array_key_exists($candidate->section_type ?? '', self::SECTION_CONFIGS) ? $candidate->section_type : 'other';
+            $grouped[$key][] = [
+                'id' => $candidate->id,
+                'video_id' => $candidate->video_id,
+                'video_url' => $candidate->video_url,
+                'title' => $candidate->title,
+                'member' => ['id' => $candidate->member_id, 'name' => $candidate->member?->name ?? ''],
+                'started_at' => $candidate->started_at?->format('H:i'),
+                'duration' => $candidate->duration,
+                'section_type' => $candidate->section_type,
+                'proposal' => $candidate->proposal,
+                'flags' => $candidate->flags,
+                'reasons' => $candidate->reasons,
+                'participants' => collect($candidate->participant_member_ids ?? [])
+                    ->filter(fn ($id) => $id !== $candidate->member_id && $memberNames->has($id))
+                    ->map(fn ($id) => ['id' => $id, 'name' => $memberNames[$id]])
+                    ->values()
+                    ->all(),
+                // 別の組とみなして外した人。ポップアップでは取り消し線で出し、押せば入れられる
+                'excluded' => collect($candidate->excluded_member_ids ?? [])
+                    ->filter(fn ($id) => $id !== $candidate->member_id && $memberNames->has($id))
+                    ->map(fn ($id) => ['id' => $id, 'name' => $memberNames[$id]])
+                    ->values()
+                    ->all(),
+                'status' => $candidate->status,
+                'status_label' => ArchiveCandidate::STATUS_LABELS[$candidate->status] ?? $candidate->status,
+            ];
+        }
+
+        return $grouped;
     }
 
     private function saveSection(

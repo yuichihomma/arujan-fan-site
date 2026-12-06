@@ -9,6 +9,7 @@ use App\Models\Member;
 use App\Models\Onedayarchive;
 use App\Models\Role;
 use App\Services\Archive\Contracts\PlatformArchiveFetcher;
+use App\Services\Archive\CandidateImportService;
 use App\Services\Archive\DesignSheetImportService;
 use App\Services\Archive\ParticipantComputationService;
 use App\Services\Archive\SectionTimeWindows;
@@ -617,6 +618,33 @@ Artisan::command('youtube:sync-hashtag-archives
 
         return 0;
     })->purpose('Register member archive URLs from #アルジャン/#あるじゃん YouTube videos');
+
+// 判定案CSV（prototype/youtube-collector の候補＋判定案）を archive_candidates に取り込む（設計書11.1）。
+// 人の判定（承認・却下・保留）は消さない。APIは呼ばない。
+Artisan::command('archives:import-candidates
+    {path : 判定案CSVのパス（例: prototype/youtube-collector/candidates-review.csv）}
+    {--dry-run : 保存せずに件数だけ表示する}', function (CandidateImportService $importService) {
+        $dryRun = (bool) $this->option('dry-run');
+
+        try {
+            $result = $importService->import($this->argument('path'), $dryRun);
+        } catch (Throwable $exception) {
+            $this->error($exception->getMessage());
+
+            return 1;
+        }
+
+        $this->info(($dryRun ? '[dry-run] ' : '') . "新規 {$result['created']}件 / 更新 {$result['updated']}件");
+        foreach ($result['skipped_unknown_member'] as $name => $count) {
+            $this->warn("メンバーに無い名前のため飛ばした候補: {$name}（{$count}件）");
+        }
+        if ($result['unknown_participants']) {
+            $this->warn('推定参加者のうちメンバーに無い名前（参加者からは外した）: ' . collect($result['unknown_participants'])
+                ->map(fn ($count, $name) => "{$name}×{$count}")->implode('、'));
+        }
+
+        return 0;
+    })->purpose('判定案CSVを候補テーブルに取り込む（人の判定は残す）');
 
 Artisan::command('archives:import-design-sheet
     {--member=* : Member name (= sheet tab name). Defaults to the members already marked ready}

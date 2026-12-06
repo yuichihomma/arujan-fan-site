@@ -8,6 +8,17 @@
         </h1>
 
         <div class="flex items-center gap-3">
+            @php
+                $otherCandidates = $candidatesForJs['other'] ?? [];
+                $otherPending = collect($otherCandidates)->where('status', 'pending')->count();
+            @endphp
+            @if($otherCandidates)
+                <button type="button" class="candidate-open-btn rounded-xl border border-indigo-400 bg-indigo-50 px-5 py-3 text-sm font-bold text-indigo-700 hover:bg-indigo-100"
+                        data-group="other" data-label="枠外（特別回・時間帯外）">
+                    枠外の候補 {{ count($otherCandidates) }}件@if($otherPending)（未判定 {{ $otherPending }}）@endif
+                </button>
+            @endif
+
             <button type="button" id="compute-participants-btn"
                     data-url="{{ route('admin.archives.compute-participants', ['date' => $date]) }}"
                     data-status-url-template="{{ route('admin.archives.compute-participants.status', ['date' => $date, 'token' => '__TOKEN__']) }}"
@@ -62,6 +73,7 @@
 
     <form action="{{ route('admin.archives.update', ['date' => $date]) }}" method="POST" class="space-y-8">
         @csrf
+        <div id="approved-candidates-inputs"></div>
 
         <div class="rounded-2xl border border-gray-200 bg-gray-50 p-6">
             <h2 class="mb-4 text-xl font-bold text-gray-800">公式編集動画</h2>
@@ -114,6 +126,18 @@
                 <div class="grid grid-cols-4 border-t border-gray-300">
                     <div class="border-r border-gray-300 p-5 font-bold text-gray-800">
                         {{ $label }}
+
+                        @php
+                            $sectionCandidates = $candidatesForJs[$type] ?? [];
+                            $sectionPending = collect($sectionCandidates)->where('status', 'pending')->count();
+                        @endphp
+                        @if($sectionCandidates)
+                            <button type="button"
+                                    class="candidate-open-btn mt-3 block w-full rounded-lg border px-3 py-2 text-left text-xs font-bold {{ $sectionPending ? 'border-indigo-400 bg-indigo-50 text-indigo-700 hover:bg-indigo-100' : 'border-gray-300 text-gray-500 hover:bg-gray-50' }}"
+                                    data-group="{{ $type }}" data-label="{{ $label }}">
+                                候補 {{ count($sectionCandidates) }}件@if($sectionPending)<br>（未判定 {{ $sectionPending }}）@endif
+                            </button>
+                        @endif
                     </div>
 
                     <div class="border-r border-gray-300 p-5">
@@ -266,6 +290,16 @@
         </button>
     </div>
 </div>
+
+{{-- 候補ポップアップ（設計書11.2）。中身はスクリプトで描く --}}
+<dialog id="candidate-dialog" class="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl rounded-2xl p-0 shadow-xl backdrop:bg-black/40">
+    <div class="sticky top-0 z-10 flex items-center gap-3 border-b border-gray-200 bg-white px-6 py-4">
+        <h3 id="candidate-dialog-title" class="text-lg font-bold text-gray-800"></h3>
+        <span class="text-xs text-gray-500">「フォームに入れる」→ 下の「保存する」で承認になる</span>
+        <button type="button" id="candidate-dialog-close" class="ml-auto rounded-lg border border-gray-300 px-4 py-2 text-sm hover:bg-gray-50">閉じる</button>
+    </div>
+    <div id="candidate-dialog-body" class="divide-y divide-gray-200"></div>
+</dialog>
 @endsection
 
 @php
@@ -279,6 +313,9 @@
         'extractFromVideoStatusUrlTemplate' => route('admin.archives.extract-participants-from-video.status', ['date' => $date, 'token' => '__TOKEN__']),
         'registeredGameNames' => $registeredGameNamesForJs,
         'registerGameUrl' => route('admin.games.store'),
+        'candidates' => $candidatesForJs,
+        'sectionLabels' => $sectionConfigs,
+        'candidateStatusUrlTemplate' => route('admin.archives.candidates.status', ['date' => $date, 'candidate' => '__ID__']),
     ];
 @endphp
 
@@ -692,6 +729,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // 候補ポップアップ（下の別スクリプト）から参加者欄に追加するために公開する
+    window.archiveSectionControllers = sectionControllers;
+
     const registeredGameNames = new Set(archiveMemberData.registeredGameNames.map(name => name.toLowerCase()));
 
     function updateGenreBadge(type) {
@@ -937,3 +977,158 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
+
+<script>
+// 候補ポップアップ（設計書11.2）。候補は archive_candidates から。APIは呼ばない。
+document.addEventListener('DOMContentLoaded', function () {
+    const data = JSON.parse(document.getElementById('archive-member-data').textContent);
+    const candidates = data.candidates || {};
+    const dialog = document.getElementById('candidate-dialog');
+    const body = document.getElementById('candidate-dialog-body');
+    const approvedInputs = document.getElementById('approved-candidates-inputs');
+    if (!dialog) return;
+
+    const el = (tag, cls, text) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined && text !== null) e.textContent = text;
+        return e;
+    };
+
+    function isQueued(id) {
+        return !!approvedInputs.querySelector(`input[value="${id}"]`);
+    }
+
+    async function setStatus(candidate, status, statusLine) {
+        statusLine.textContent = '保存中…';
+        try {
+            const res = await fetch(data.candidateStatusUrlTemplate.replace('__ID__', candidate.id), {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ status }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(json.message || '保存に失敗しました');
+            candidate.status = json.status;
+            candidate.status_label = json.label;
+            statusLine.textContent = `判定: ${json.label}（保存済み）`;
+        } catch (e) {
+            statusLine.textContent = e.message;
+        }
+    }
+
+    function card(candidate) {
+        const row = el('div', 'grid gap-4 p-5 sm:grid-cols-[240px_1fr]');
+
+        const thumb = el('div');
+        const link = el('a');
+        link.href = candidate.video_url; link.target = '_blank'; link.rel = 'noopener';
+        const img = el('img', 'h-[135px] w-[240px] rounded-lg bg-gray-200 object-cover');
+        img.loading = 'lazy'; img.alt = '';
+        img.src = `https://i.ytimg.com/vi/${encodeURIComponent(candidate.video_id)}/mqdefault.jpg`;
+        link.appendChild(img);
+        const play = el('button', 'mt-2 rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-50', 'ここで再生');
+        play.type = 'button';
+        play.addEventListener('click', () => {
+            const frame = el('iframe', 'h-[135px] w-[240px] rounded-lg');
+            frame.allow = 'autoplay; encrypted-media'; frame.allowFullscreen = true;
+            frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(candidate.video_id)}?autoplay=1`;
+            thumb.replaceChildren(frame);
+        });
+        thumb.append(link, play);
+
+        const info = el('div', 'space-y-2 text-sm');
+        const title = el('a', 'block font-bold text-gray-800 underline', candidate.title);
+        title.href = candidate.video_url; title.target = '_blank'; title.rel = 'noopener';
+        info.append(title);
+        info.append(el('div', 'text-gray-500',
+            `${candidate.member.name} ・ 開始 ${candidate.started_at || '?'} ・ 長さ ${candidate.duration || '不明'}`));
+
+        const proposal = el('div');
+        proposal.append(el('span',
+            'mr-2 inline-block rounded-full border px-2 text-xs ' + (candidate.proposal === 'アルジャン' ? 'border-green-600 text-green-700' : 'border-orange-600 text-orange-700'),
+            `案: ${candidate.proposal || '-'}`));
+        if (candidate.flags) proposal.append(el('span', 'text-xs text-orange-700', candidate.flags));
+        info.append(proposal);
+        if (candidate.reasons) info.append(el('div', 'text-xs text-gray-500', candidate.reasons));
+
+        // 推定参加者（×で外せる）
+        const people = el('div', 'flex flex-wrap items-center gap-1');
+        people.append(el('span', 'text-xs text-gray-500', '一緒に入れる参加者:'));
+        // 押すたびに入れる／外すが切り替わる。別の組とみなして外した人は、最初から外した状態で出す（設計書11.2）
+        const removed = new Set();
+        const excluded = candidate.excluded || [];
+        [...candidate.participants, ...excluded].forEach(p => {
+            const isExcluded = excluded.includes(p);
+            const chip = el('button', 'rounded-full border border-gray-300 px-2 py-0.5 text-xs hover:bg-gray-50', `${p.name} ×`);
+            chip.type = 'button';
+            if (isExcluded) chip.title = '同じ時間に別の組で配信していたので外した（押すと入れる）';
+            const setRemoved = on => {
+                if (on) { removed.add(p.id); chip.classList.add('line-through', 'opacity-40'); }
+                else { removed.delete(p.id); chip.classList.remove('line-through', 'opacity-40'); }
+            };
+            setRemoved(isExcluded);
+            chip.addEventListener('click', () => setRemoved(!removed.has(p.id)));
+            people.append(chip);
+        });
+        if (!candidate.participants.length && !excluded.length) people.append(el('span', 'text-xs text-gray-400', 'なし'));
+        info.append(people);
+
+        // 入れる枠
+        const target = el('select', 'rounded border border-gray-300 px-2 py-1 text-sm');
+        Object.entries(data.sectionLabels).forEach(([type, label]) => {
+            const o = el('option', null, label); o.value = type;
+            if (type === candidate.section_type) o.selected = true;
+            target.append(o);
+        });
+        if (!data.sectionLabels[candidate.section_type]) target.value = 'primary';
+        const targetLabel = el('label', 'flex items-center gap-2 text-xs text-gray-600', '入れる枠');
+        targetLabel.append(target);
+        info.append(targetLabel);
+
+        const statusLine = el('div', 'text-xs text-gray-500',
+            isQueued(candidate.id) ? 'フォームに入れた（「保存する」で承認）' : `判定: ${candidate.status_label}`);
+
+        const actions = el('div', 'flex flex-wrap gap-2');
+        const btn = (label, cls, fn) => {
+            const b = el('button', 'rounded-lg border px-3 py-1.5 text-xs font-bold ' + cls, label);
+            b.type = 'button'; b.addEventListener('click', fn); actions.append(b);
+        };
+        btn('フォームに入れる', 'border-green-600 text-green-700 hover:bg-green-50', () => {
+            const controller = window.archiveSectionControllers?.[target.value];
+            if (!controller) return;
+            const members = [{ id: String(candidate.member.id), name: candidate.member.name, video_url: candidate.video_url, reason: '候補から追加' }];
+            [...candidate.participants, ...excluded].filter(p => !removed.has(p.id))
+                .forEach(p => members.push({ id: String(p.id), name: p.name, video_url: '', reason: '候補の推定参加者' }));
+            controller.addMembers(members);
+            if (!isQueued(candidate.id)) {
+                const input = el('input'); input.type = 'hidden'; input.name = 'approved_candidates[]'; input.value = candidate.id;
+                approvedInputs.append(input);
+            }
+            statusLine.textContent = `${data.sectionLabels[target.value]}の参加者欄に入れた（「保存する」で承認）`;
+        });
+        btn('却下', 'border-red-500 text-red-600 hover:bg-red-50', () => setStatus(candidate, 'rejected', statusLine));
+        btn('保留', 'border-amber-500 text-amber-700 hover:bg-amber-50', () => setStatus(candidate, 'held', statusLine));
+        btn('未判定に戻す', 'border-gray-300 text-gray-600 hover:bg-gray-50', () => setStatus(candidate, 'pending', statusLine));
+
+        info.append(actions, statusLine);
+        row.append(thumb, info);
+        return row;
+    }
+
+    document.querySelectorAll('.candidate-open-btn').forEach(button => {
+        button.addEventListener('click', () => {
+            const list = candidates[button.dataset.group] || [];
+            document.getElementById('candidate-dialog-title').textContent = `${button.dataset.label} の候補（${list.length}件）`;
+            body.replaceChildren(...list.map(card));
+            dialog.showModal();
+        });
+    });
+    document.getElementById('candidate-dialog-close').addEventListener('click', () => dialog.close());
+});
+</script>
+
