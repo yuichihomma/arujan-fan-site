@@ -1,0 +1,26 @@
+// CloudFront Functions（viewer-request）。設計書12.5。
+// 1. ベーシック認証（STGだけ。expected が空ならかけない）
+// 2. /archives/2026-12-03/ のようなURLに index.html を補う（S3の静的サイトホスティングは使わないため）
+function handler(event) {
+  var request = event.request;
+  var expected = '${expected_authorization}';
+
+  if (expected !== '') {
+    var header = request.headers.authorization;
+    if (!header || header.value !== expected) {
+      return {
+        statusCode: 401,
+        statusDescription: 'Unauthorized',
+        headers: { 'www-authenticate': { value: 'Basic realm="arujan"' } }
+      };
+    }
+  }
+
+  var uri = request.uri;
+  if (uri.endsWith('/')) {
+    request.uri = uri + 'index.html';
+  } else if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) {
+    request.uri = uri + '/index.html';
+  }
+  return request;
+}

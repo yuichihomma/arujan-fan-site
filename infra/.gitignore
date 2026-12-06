@@ -1,0 +1,6 @@
+# Terraformの作業ディレクトリと、手元の状態ファイル・変数ファイル（パスワードなどを含みうる）
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
