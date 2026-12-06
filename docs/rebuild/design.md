@@ -438,5 +438,7 @@
 2. Terraformで STG（S3・CloudFront・OAC・CloudFront Functions・OIDCのIAMロール）を作る。
    - 済み（2026-12-06）。定義は `infra/`。URLは `https://dslhv0ok63ia0.cloudfront.net`（ベーシック認証あり）。認証なしで401、HTTPはHTTPSへ転送、`X-Robots-Tag: noindex` が付くことを確かめた。
 3. 仮のHTML1枚を GitHub Actions から STG に出して、流れを確かめる。
+   - ワークフローは `.github/workflows/deploy-site-stg.yml`。`main` 以外のブランチで `site/public/` が変わったときと、手動で動く。ロールのARN・バケット名・CloudFrontのIDは、リポジトリの変数（Actions の Variables）に置く（アカウント番号をリポジトリに書かないため）。GitHubの environment は使わない（OIDCの sub が変わり、IAMロールの信頼条件に合わなくなるため）。
+   - 公開するファイルは、今は仮に `site/public/` に置く。サイト生成を作るときに、生成先と、生成物をコミットするかを決める。
 4. 同じ定義で PRD を作る。
 5. 旧DBからのJSON書き出しと、Goのサイト生成を作る（画面の設計は別に決める）。
