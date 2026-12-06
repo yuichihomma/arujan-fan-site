@@ -16,6 +16,7 @@ use App\Services\Archive\SectionTimeWindows;
 use App\Services\Archive\TwitchArchiveFetcher;
 use App\Services\Archive\YoutubeArchiveFetcher;
 use App\Services\GameGenreInferenceService;
+use App\Services\Site\SiteExportService;
 use App\Services\YoutubeMemberArchiveSyncService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Process;
@@ -1944,3 +1945,12 @@ function describeVerificationFailureReason(?array $diagnosis): string
 }
 
 } // function_exists('extractParticipantNamesFromDescription')
+
+// 公開サイト用のJSONを site/data/ に書き出す（設計書13.5）。書き出したJSONはコミットし、HTMLは GitHub Actions で作る。
+Artisan::command('site:export {--path= : 書き出し先（省略時は site/data）}', function (SiteExportService $exporter) {
+    $dir = $this->option('path') ?: base_path('site/data');
+    $result = $exporter->export($dir);
+
+    $this->info("書き出し先: {$dir}");
+    $this->line("メンバー {$result['members']}人 / {$result['months']}か月 / 開催日 {$result['days']}日 / 区切り {$result['sections']} / 参加 {$result['participations']}");
+})->purpose('公開サイト用のJSONを書き出す');

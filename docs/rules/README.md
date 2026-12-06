@@ -24,6 +24,7 @@
 - [05-members-admin.md](05-members-admin.md) — メンバー管理・管理者認証
 - [06-comments-unimplemented.md](06-comments-unimplemented.md) — コメント機能（★未実装であることの記録）
 - [07-archive-candidates.md](07-archive-candidates.md) — 候補ポップアップ（候補の取り込み・日別編集画面での承認・却下）
+- [08-site-export.md](08-site-export.md) — 公開サイト用JSONの書き出し（site:export）
 
 ## 既知の重大な要注意点
 
