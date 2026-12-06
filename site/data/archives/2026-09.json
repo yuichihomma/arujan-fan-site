@@ -1,0 +1,1924 @@
+{
+    "month": "2026-09",
+    "days": [
+        {
+            "date": "2026-09-01",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 14,
+                            "video_url": "https://www.youtube.com/watch?v=XJrtRC8RVi0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=y7WR04q1QXw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=YpKCx8gjnNo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=ZzJvcdQEVqg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 59,
+                            "video_url": "https://www.youtube.com/watch?v=TctIAwofL50",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 61,
+                            "video_url": "https://www.youtube.com/watch?v=L5qOJrshjzo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=VUIU3t_CCOE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 100,
+                            "video_url": "https://www.youtube.com/watch?v=MQNDN1OolLc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=skNaLJfUOVw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-03",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=BWC-aYReWgc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=nDBj1tZibq8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=BWC-aYReWgc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=nDBj1tZibq8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=BWC-aYReWgc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=nDBj1tZibq8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-04",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=JP-MHD1jO2A",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=JP-MHD1jO2A",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-06",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "pre",
+                    "label": "0次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=dETUHRqXzCQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=w2nkUmjUWIs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=YGBhr91hh9w",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=w2nkUmjUWIs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=YGBhr91hh9w",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=w2nkUmjUWIs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=YGBhr91hh9w",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "fourth",
+                    "label": "4次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=w2nkUmjUWIs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=YGBhr91hh9w",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-07",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 24,
+                            "video_url": "https://www.youtube.com/watch?v=xQOYrte-fAY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 25,
+                            "video_url": "https://www.youtube.com/watch?v=j1zbCaym48k",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=fpr8Ct_wU3Q",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=nH0thJYwPBI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=7aWyjjwEBy0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=kPtUrkZeXtc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=ii4BTFBfNvE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=ZZFhPcbfLLU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=PM0H9sfXE3E",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=bzwiHCvHKmc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 100,
+                            "video_url": "https://www.youtube.com/watch?v=KSf0ZLGqUCA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 101,
+                            "video_url": "https://www.youtube.com/watch?v=xpGw1NNsPjw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=kPtUrkZeXtc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=ZFPSGyVTHuU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 101,
+                            "video_url": "https://www.youtube.com/watch?v=xpGw1NNsPjw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-08",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=hvvEDumss-c",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=Oi1QqlifyKs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=tFZOqlElcbw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=nOuvDtBSRmc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=Oi1QqlifyKs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=SUq9VkGOE1k",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=nOuvDtBSRmc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=Oi1QqlifyKs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=SUq9VkGOE1k",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-10",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=mPBimSAt3EQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=dS0bT--g3Z0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=V6-3CTBgsHw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=AzEjvgh90rg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=5j7G78ZdfHA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 90,
+                            "video_url": "https://www.youtube.com/watch?v=h9Fa3DzEohQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 99,
+                            "video_url": "https://www.youtube.com/watch?v=se4d-txagOw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=V6-3CTBgsHw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-12",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=CA6Y-6ae-3Q",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=pPr6-HB3NoU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=CA6Y-6ae-3Q",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=pPr6-HB3NoU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=CA6Y-6ae-3Q",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=pPr6-HB3NoU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-14",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 25,
+                            "video_url": "https://www.youtube.com/watch?v=pon1pL_43BQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=BKTeAyIFjwo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=5ctMn5ZKHZY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=0y6LjFQnSXY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=RZWvvNXBd4M",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=bXQ3jc_kDjs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=26uReV6Jlhs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=puruOWRqWM0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 80,
+                            "video_url": "https://www.youtube.com/watch?v=X2R3W7JUOPw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=LZ-CXN36KPA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=2V509bNXNus",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=E_jcA7JmmD0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=ILaIBtoEW6Q",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=RZWvvNXBd4M",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=bXQ3jc_kDjs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=26uReV6Jlhs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=D-0l1keg4h8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 100,
+                            "video_url": "https://www.youtube.com/watch?v=gvbyHxycF1U",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=2V509bNXNus",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=E_jcA7JmmD0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=ILaIBtoEW6Q",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=RZWvvNXBd4M",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=bXQ3jc_kDjs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=26uReV6Jlhs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=D-0l1keg4h8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 100,
+                            "video_url": "https://www.youtube.com/watch?v=gvbyHxycF1U",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-15",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=WspX7HrcaTo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=zl2lM47nKyk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=gdF7TwVWXiI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=DHFZvFg5q2o",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 14,
+                            "video_url": "https://www.youtube.com/watch?v=aQ4kMA_raPg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=xfvBdVR7WIU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 30,
+                            "video_url": "https://www.youtube.com/watch?v=IoMS6H2tlV4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=WspX7HrcaTo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=zl2lM47nKyk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=gdF7TwVWXiI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=JROkmqjQ50c",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 14,
+                            "video_url": "https://www.youtube.com/watch?v=aQ4kMA_raPg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=xfvBdVR7WIU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 30,
+                            "video_url": "https://www.youtube.com/watch?v=IoMS6H2tlV4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=WspX7HrcaTo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=zl2lM47nKyk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=gdF7TwVWXiI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=JROkmqjQ50c",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-17",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=qW1SV6KYMvM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=ebrZsGQbWOM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=km1Zfu5ePco",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=km1Zfu5ePco",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-19",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=XqhgfOjCpMM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=03yw-Dl68BE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=XqhgfOjCpMM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=03yw-Dl68BE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=XqhgfOjCpMM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=03yw-Dl68BE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-21",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 24,
+                            "video_url": "https://www.youtube.com/watch?v=R-PkGlOxbZw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=g5jdlmrhFVo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=ynwglzatZOU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=7UeAr56kkoQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-22",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=SSdUgqAOen4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=M6bcj-5iqQM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=hCQQTM84UM4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 100,
+                            "video_url": "https://www.youtube.com/watch?v=L9odve_mjXQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=SSdUgqAOen4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=M6bcj-5iqQM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=hCQQTM84UM4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=SSdUgqAOen4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=M6bcj-5iqQM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-23",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=9ttzNFoOIz8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=o9L32sX9Teo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=AKlFwoapJrQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=9ttzNFoOIz8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=o9L32sX9Teo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=AKlFwoapJrQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-24",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=84v1l5jVGMw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=tc6cNhYPxk8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=Z-Ly0l-nxHg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=S99HG1Mmc1w",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=0EjkAH4NJhQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=XD584D2oa2o",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 75,
+                            "video_url": "https://www.youtube.com/watch?v=qNhrYC27nLQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=9-FegE2WmVY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 90,
+                            "video_url": "https://www.youtube.com/watch?v=5ni78Ft4_Xk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 99,
+                            "video_url": "https://www.youtube.com/watch?v=MWkerMsM6H0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=S99HG1Mmc1w",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=9-FegE2WmVY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-25",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=r1s59GQ0Owk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=AZSHlcxmiBI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=0X7F2-Q5p34",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=r1s59GQ0Owk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=AZSHlcxmiBI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=0X7F2-Q5p34",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-27",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 14,
+                            "video_url": "https://www.youtube.com/watch?v=DToz3ZUCYeg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=ctvAYR6YAUw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=IryRcWhriok",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 14,
+                            "video_url": "https://www.youtube.com/watch?v=DToz3ZUCYeg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=ctvAYR6YAUw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=IryRcWhriok",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-28",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 24,
+                            "video_url": "https://www.youtube.com/watch?v=3e3CEYWQ3Cw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 25,
+                            "video_url": "https://www.youtube.com/watch?v=-4m6m0M0o0c",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=hvZeYqK7HIk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=mLQXd44y5BU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=_QvkJOl83x8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=YkPdbU9ZMqg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=1TOzjxtVXKg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=ElfjeRF16F8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 80,
+                            "video_url": "https://www.youtube.com/watch?v=exavn0Ay-7s",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=MkaBs8vSZ10",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 101,
+                            "video_url": "https://www.youtube.com/watch?v=JRIO5OjXwpI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=YkPdbU9ZMqg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-09-29",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 3,
+                            "video_url": "https://www.youtube.com/watch?v=GvD3gLkP4LA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 14,
+                            "video_url": "https://www.youtube.com/watch?v=kBH0kffUIFQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=HkkoWboGmVM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=-sKXi8GVUCc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=yzsDTGQ8fwY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=FjUhGSUZqXk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=HZtOyCLlG5w",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=4RFp9at5Ih4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 90,
+                            "video_url": "https://www.youtube.com/watch?v=Ej7aSLRoAuQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 98,
+                            "video_url": "https://www.youtube.com/watch?v=Zy4zGe3KLGY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 99,
+                            "video_url": "https://www.youtube.com/watch?v=hOKwkCjfqKg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 101,
+                            "video_url": "https://www.youtube.com/watch?v=YwlwWdXKWOo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=4RFp9at5Ih4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 98,
+                            "video_url": "https://www.youtube.com/watch?v=Zy4zGe3KLGY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

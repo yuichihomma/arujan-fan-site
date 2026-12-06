@@ -1,0 +1,1975 @@
+{
+    "month": "2026-07",
+    "days": [
+        {
+            "date": "2026-07-01",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=zFcArLE3Qdc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-02",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": []
+        },
+        {
+            "date": "2026-07-03",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": []
+        },
+        {
+            "date": "2026-07-04",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": []
+        },
+        {
+            "date": "2026-07-05",
+            "no_stream": false,
+            "official": null,
+            "official_edited": {
+                "title": "【ラブホ人狼】架空のラブホテルの名前を言っている人狼を探すゲームwwww【第2回】",
+                "url": "https://www.youtube.com/watch?v=LjffcGX2We0"
+            },
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "Scam Line",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 24,
+                            "video_url": "https://www.youtube.com/watch?v=P8wcpHCFN-s",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=-7ryDPD5NzA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=tVEM5m3k-q8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=7s8sA6pWfcg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 53,
+                            "video_url": "https://www.youtube.com/watch?v=JCdtopr3VLE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=07ENeixBiNg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-06",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "pre",
+                    "label": "0次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=LJv7mCWsvvc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "Among Us",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 3,
+                            "video_url": "http://twitcasting.tv/c:mappyway/movie/837775732",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 25,
+                            "video_url": "https://www.youtube.com/watch?v=BLrfOqFecpk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=YqeIa7X4ty8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 29,
+                            "video_url": "https://www.twitch.tv/videos/2813423563",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=RVsuv5zrtqo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=mWsBZHklmaU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=1maY6_Y6-fM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=2Zx_rcdW9n0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 61,
+                            "video_url": "https://www.youtube.com/watch?v=t-u1CgVEMx8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 62,
+                            "video_url": "https://www.twitch.tv/videos/2813424578",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=XsXW45yU4OE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 102,
+                            "video_url": "https://www.youtube.com/watch?v=B-4xJXgd6LU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 103,
+                            "video_url": "https://www.youtube.com/watch?v=tfb9GEnrlT0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=mWsBZHklmaU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=2Zx_rcdW9n0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-07",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "Among Us",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 3,
+                            "video_url": "http://twitcasting.tv/c:mappyway/movie/837819360",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 4,
+                            "video_url": "http://twitcasting.tv/c:noristrycas/movie/837819186",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 11,
+                            "video_url": "https://www.youtube.com/watch?v=QFw2-CYOsdU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 14,
+                            "video_url": "https://www.youtube.com/watch?v=sj2R_doDsV0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 24,
+                            "video_url": "https://www.youtube.com/watch?v=nA8P9_XwYTc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=8raVIUcdxfM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=wRMYIQpKswM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=Gw9aJazGbRE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=wsV9ea_4iYI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 75,
+                            "video_url": "https://www.youtube.com/watch?v=PHnibcvECwA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 99,
+                            "video_url": "https://www.youtube.com/watch?v=IbZpw6pZK4I",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 101,
+                            "video_url": "https://www.youtube.com/watch?v=BwT8w87J1iU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=8raVIUcdxfM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-08",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": []
+        },
+        {
+            "date": "2026-07-09",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "Among Us",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 3,
+                            "video_url": "http://twitcasting.tv/c:mappyway/movie/837908741",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 11,
+                            "video_url": "https://www.youtube.com/watch?v=gcLOHQSLXOI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 24,
+                            "video_url": "https://www.youtube.com/watch?v=npskZzqqPa4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=P6OQV3coQ6U",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=TvJu9dnilCE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=AqXbhHLtbdo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 47,
+                            "video_url": "https://www.youtube.com/watch?v=Lla46VIxQW8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=3OdDdT7tN2Q",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=Zw0FZrhTZQc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=lxN-oWidpUg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=ZYKB95gbr_E",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 100,
+                            "video_url": "https://www.youtube.com/watch?v=LhYVSHvoO_8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-10",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": "めっちゃカメレオン",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=-rrYxwz-PaU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=NSwZ7RMyO9A",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=ZEj-gMY2Cbc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=ZEj-gMY2Cbc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-11",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=9FTZozlH9JE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-12",
+            "no_stream": false,
+            "official": null,
+            "official_edited": {
+                "title": "【MV再現クイズ】この映像の曲名は何か当てるクイズｗｗｗｗ",
+                "url": "https://www.youtube.com/watch?v=ID7Tk2GnbH4"
+            },
+            "sections": []
+        },
+        {
+            "date": "2026-07-13",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "Among Us",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 3,
+                            "video_url": "http://twitcasting.tv/c:mappyway/movie/838090814",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 4,
+                            "video_url": "http://twitcasting.tv/c:noristrycas/movie/838090811",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 11,
+                            "video_url": "https://www.youtube.com/watch?v=P1Ax3hJ24xE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 16,
+                            "video_url": "https://www.youtube.com/watch?v=BJrrbvgorh0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 25,
+                            "video_url": "https://www.youtube.com/watch?v=OslU-TcnOJE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=uren_eSHLoY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=Bxr8D6oM5k8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=g-zjBduoTBo",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=W97hwdvOdME",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=wxZ_ZwY49Vk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=pFEf-zu5qJw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 62,
+                            "video_url": "https://www.twitch.tv/videos/2819751964",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 75,
+                            "video_url": "https://www.youtube.com/watch?v=oSX1srDzdhM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=bLeVWUw3M2I",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 80,
+                            "video_url": "https://www.youtube.com/watch?v=JCAMhdrN5Gg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 83,
+                            "video_url": null,
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=NaEmHhe48u4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 98,
+                            "video_url": "https://www.youtube.com/watch?v=W32Q3npJQwM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 99,
+                            "video_url": "https://www.youtube.com/watch?v=xe74NtPokv8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": "めっちゃカメレオン",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 4,
+                            "video_url": "http://twitcasting.tv/c:noristrycas/movie/838100097",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=I_hETujLWdM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=HWF10ZCqEsE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=Td5bjpzUpuk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=wxZ_ZwY49Vk",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=NRaTRhq71lA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=QAj3xh_vq2A",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-14",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "Among Us",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 11,
+                            "video_url": "https://www.youtube.com/watch?v=P1Ax3hJ24xE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 14,
+                            "video_url": "https://www.youtube.com/watch?v=dwnwRO4vl-s",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 29,
+                            "video_url": "https://www.twitch.tv/videos/2819751705",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=dMnQlOylMbU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": null,
+                            "no_stream": true,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=W97hwdvOdME",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=pFEf-zu5qJw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 62,
+                            "video_url": "https://www.twitch.tv/videos/2819751964",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 75,
+                            "video_url": "https://www.youtube.com/watch?v=oSX1srDzdhM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=bLeVWUw3M2I",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 80,
+                            "video_url": "https://www.youtube.com/watch?v=JCAMhdrN5Gg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 98,
+                            "video_url": "https://www.youtube.com/watch?v=W32Q3npJQwM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=W97hwdvOdME",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 75,
+                            "video_url": "https://www.youtube.com/watch?v=oSX1srDzdhM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 77,
+                            "video_url": "https://www.youtube.com/watch?v=bLeVWUw3M2I",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 80,
+                            "video_url": "https://www.youtube.com/watch?v=JCAMhdrN5Gg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 98,
+                            "video_url": "https://www.youtube.com/watch?v=W32Q3npJQwM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-15",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": []
+        },
+        {
+            "date": "2026-07-16",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "めっちゃカメレオン",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 3,
+                            "video_url": "http://twitcasting.tv/c:mappyway/movie/838224798",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=GqGRpVNlPm0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=HvCvwFA65iM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=SOvDc3_qZjU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=qN6zvHLbx9E",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=c-0_vsmCaLs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=1HHFCdKk8sU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 103,
+                            "video_url": "https://www.youtube.com/watch?v=E9qRgwKSlcY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-17",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "pre",
+                    "label": "0次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 38,
+                            "video_url": "https://www.youtube.com/watch?v=aquLLudhtbg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 38,
+                            "video_url": "https://www.youtube.com/watch?v=_noD4WDvT-4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-18",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=jQZdzxmZ_oQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": "めっちゃカメレオン",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 4,
+                            "video_url": "http://twitcasting.tv/c:noristrycas/movie/838327881",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 24,
+                            "video_url": "https://www.youtube.com/watch?v=wRQ58_Lxskc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=RCvUD-uEK88",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 38,
+                            "video_url": "https://www.youtube.com/watch?v=D-YGv1mL7T8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 47,
+                            "video_url": "https://www.youtube.com/watch?v=dsPVOsqcuS0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=vloGNUhfdF4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=vHMJoJVMZYg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=H8BLTvJdXr4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=oBI4GtIgLPU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 62,
+                            "video_url": "https://www.twitch.tv/videos/2823027434",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=RCvUD-uEK88",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=H8BLTvJdXr4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=oBI4GtIgLPU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-19",
+            "no_stream": false,
+            "official": null,
+            "official_edited": {
+                "title": "【泥酔vsバカ】相手が全員酔っぱらっていたらバカでも勝てる説www【マイクラ】",
+                "url": "https://www.youtube.com/watch?v=QCqahA680lQ"
+            },
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "BOMBANANA",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=c3e5S2zG7AQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=XzdzC_DF_YU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=zfHF9Rboxqw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=vHMJoJVMZYg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=vHMJoJVMZYg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-20",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "Among Us",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 3,
+                            "video_url": "http://twitcasting.tv/c:mappyway/movie/838411865",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 4,
+                            "video_url": "http://twitcasting.tv/c:noristrycas/movie/838542631",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=R0W19GO0p7s",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 31,
+                            "video_url": "https://www.youtube.com/watch?v=NnqDVgpFFVw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=Aj2LBg0wQH8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=1XxU3yM3HdA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=RRtrfpB0BaI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=XbXCinYrvjc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 62,
+                            "video_url": "https://www.twitch.tv/videos/2824524470",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=XufdS25sp2c",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 98,
+                            "video_url": "https://www.youtube.com/watch?v=vKEedsifWEU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 99,
+                            "video_url": "https://www.youtube.com/watch?v=vlnHI9ohVb0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 102,
+                            "video_url": "https://www.youtube.com/watch?v=uRkb4bwQA-A",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-21",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": []
+        },
+        {
+            "date": "2026-07-22",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": []
+        },
+        {
+            "date": "2026-07-23",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "めっちゃカメレオン",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 4,
+                            "video_url": "http://twitcasting.tv/c:noristrycas/movie/838542631",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 24,
+                            "video_url": "https://www.youtube.com/watch?v=4CDAG6CSLds",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=R0W19GO0p7s",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 46,
+                            "video_url": null,
+                            "no_stream": true,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 47,
+                            "video_url": "https://www.youtube.com/watch?v=s5rr5wmvTE0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=Aj2LBg0wQH8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=RRtrfpB0BaI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=XbXCinYrvjc",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 62,
+                            "video_url": null,
+                            "no_stream": true,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=XufdS25sp2c",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 98,
+                            "video_url": "https://www.youtube.com/watch?v=vKEedsifWEU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-24",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "pre",
+                    "label": "0次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 38,
+                            "video_url": "https://www.youtube.com/watch?v=9OvPCcWSD04",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=4m_2Ue3FFkQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-25",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": []
+        },
+        {
+            "date": "2026-07-26",
+            "no_stream": false,
+            "official": null,
+            "official_edited": {
+                "title": "【ギリ分かる】バカが作った問題文でクイズしたら良問生まれたwwwww【西４作問】",
+                "url": "https://www.youtube.com/watch?v=BuwRnQJeMgk"
+            },
+            "sections": []
+        },
+        {
+            "date": "2026-07-27",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "めっちゃカメレオン",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 3,
+                            "video_url": "http://twitcasting.tv/c:mappyway/movie/838724530",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 4,
+                            "video_url": "http://twitcasting.tv/c:noristrycas/movie/838726947",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 14,
+                            "video_url": "https://www.youtube.com/watch?v=WO9N9ihxoQ8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 24,
+                            "video_url": "https://www.youtube.com/watch?v=hNFmQ1NA9rA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 25,
+                            "video_url": "https://www.youtube.com/watch?v=C4-sEFHH_i4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=eH5q_baaSZs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=nFXIY3uKcEA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=mXYYmvFTv50",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=fpbLwrYeaTQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 98,
+                            "video_url": "https://www.youtube.com/watch?v=hQfWU484bps",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 101,
+                            "video_url": "https://www.youtube.com/watch?v=QNyL2tPgreA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 14,
+                            "video_url": "https://www.youtube.com/watch?v=WO9N9ihxoQ8",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 24,
+                            "video_url": "https://www.youtube.com/watch?v=hNFmQ1NA9rA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 25,
+                            "video_url": "https://www.youtube.com/watch?v=C4-sEFHH_i4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=nFXIY3uKcEA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=mXYYmvFTv50",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 98,
+                            "video_url": "https://www.youtube.com/watch?v=hQfWU484bps",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 101,
+                            "video_url": "https://www.youtube.com/watch?v=QNyL2tPgreA",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-28",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "Among Us",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 3,
+                            "video_url": "http://twitcasting.tv/c:mappyway/movie/838767174",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 4,
+                            "video_url": "http://twitcasting.tv/c:noristrycas/movie/838767111",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 11,
+                            "video_url": "https://www.youtube.com/watch?v=RJOr-a67q24",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=gCaf0PyAp_w",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=DrS9reI8nRI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=HmfYSsNiv4g",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=sVAiXCvTxvs",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 62,
+                            "video_url": "https://www.twitch.tv/videos/2831048710",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 75,
+                            "video_url": "https://www.youtube.com/watch?v=zmSm4nrcllE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 80,
+                            "video_url": "https://www.youtube.com/watch?v=c7CmGYHICOE",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=GF6eqlmWnxM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 98,
+                            "video_url": "https://www.youtube.com/watch?v=v6p4zDDvgQI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": "めっちゃカメレオン",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 3,
+                            "video_url": "http://twitcasting.tv/c:mappyway/movie/838767174",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 4,
+                            "video_url": "http://twitcasting.tv/c:noristrycas/movie/838779026",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=gCaf0PyAp_w",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=DrS9reI8nRI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=HmfYSsNiv4g",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=LpmbuUHERMY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 84,
+                            "video_url": "https://www.youtube.com/watch?v=SZvM8Spag-Y",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-29",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": []
+        },
+        {
+            "date": "2026-07-30",
+            "no_stream": false,
+            "official": null,
+            "official_edited": null,
+            "sections": [
+                {
+                    "type": "primary",
+                    "label": "1次会",
+                    "game": "Among Us",
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 3,
+                            "video_url": "http://twitcasting.tv/c:mappyway/movie/838854368",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 24,
+                            "video_url": "https://www.youtube.com/watch?v=z0pAh6MAvjI",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 27,
+                            "video_url": "https://www.youtube.com/watch?v=mB1cH_xQTHM",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 42,
+                            "video_url": "https://www.youtube.com/watch?v=ZCaxI8odyw0",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 48,
+                            "video_url": "https://www.youtube.com/watch?v=LmQis84YgNg",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=ifxGSh44hrQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 54,
+                            "video_url": "https://www.youtube.com/watch?v=pLLsIBwEwys",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 58,
+                            "video_url": "https://www.youtube.com/watch?v=TnzEL3yaIlY",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 82,
+                            "video_url": "https://www.youtube.com/watch?v=82uwMqy7WRU",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 100,
+                            "video_url": "https://www.youtube.com/watch?v=hbnbL1F7rt4",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        },
+                        {
+                            "id": 102,
+                            "video_url": "https://www.youtube.com/watch?v=US6fvFYrhMw",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "secondary",
+                    "label": "2次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=ifxGSh44hrQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                },
+                {
+                    "type": "third",
+                    "label": "3次会",
+                    "game": null,
+                    "tournament": null,
+                    "title": null,
+                    "members": [
+                        {
+                            "id": 52,
+                            "video_url": "https://www.youtube.com/watch?v=ifxGSh44hrQ",
+                            "no_stream": false,
+                            "members_only": false,
+                            "url_expired": false
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "date": "2026-07-31",
+            "no_stream": true,
+            "official": null,
+            "official_edited": null,
+            "sections": []
+        }
+    ]
+}

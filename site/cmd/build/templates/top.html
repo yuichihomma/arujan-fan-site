@@ -1,0 +1,13 @@
+{{define "content"}}
+<section>
+  <h2>最近の配信</h2>
+  {{range .Latest}}{{template "dayCard" .}}{{end}}
+</section>
+<section>
+  <h2>月ごとのアーカイブ</h2>
+  {{range .Years}}
+  <h3 class="year">{{.Year}}年</h3>
+  <ul class="month-list">{{range .Months}}<li><a href="{{monthURL .Month}}">{{monthLabel .Month}}</a> <span class="muted">{{len .Days}}日</span></li>{{end}}</ul>
+  {{end}}
+</section>
+{{end}}

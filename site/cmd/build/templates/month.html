@@ -1,0 +1,13 @@
+{{define "content"}}
+<h2>{{monthLabel .Month.Month}}</h2>
+{{template "monthNav" .}}
+{{range .Days}}{{template "dayCard" .}}{{end}}
+{{template "monthNav" .}}
+{{end}}
+
+{{define "monthNav"}}
+<nav class="pager">
+  {{if .Prev}}<a href="{{monthURL .Prev}}">← {{monthLabel .Prev}}</a>{{else}}<span></span>{{end}}
+  {{if .Next}}<a href="{{monthURL .Next}}">{{monthLabel .Next}} →</a>{{end}}
+</nav>
+{{end}}

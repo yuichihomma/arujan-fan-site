@@ -1,4 +1,5 @@
-# 公開サイトを STG に出す（設計書12.2・12.5）。
+# 公開サイトを STG に出す（設計書12.2・12.5・13.5）。
+# site/data（php artisan site:export が書き出したJSON）から Go でHTMLを作り、S3へ同期して CloudFront のキャッシュを消す。
 # AWSへは OIDC で入る（長く使えるアクセスキーは使わない）。
 # 必要なリポジトリ変数（Settings > Secrets and variables > Actions > Variables）:
 #   STG_DEPLOY_ROLE_ARN / STG_BUCKET / STG_DISTRIBUTION_ID（infra/envs/stg の terraform output）
@@ -10,7 +11,7 @@ on:
     branches-ignore:
       - main # main は PRD（まだ作っていない）
     paths:
-      - "site/public/**"
+      - "site/**"
       - ".github/workflows/deploy-site-stg.yml"
   workflow_dispatch:
 
@@ -25,17 +26,31 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: site
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: site/go.mod
+          cache: false # 外部の依存が無いので、キャッシュは要らない
+
+      - name: テスト
+        run: go test ./...
+
+      - name: HTMLを作る
+        run: go run ./cmd/build -data data -out public
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.STG_DEPLOY_ROLE_ARN }}
           aws-region: ap-southeast-2
 
-      - name: S3へアップロード
-        run: aws s3 sync site/public "s3://${{ vars.STG_BUCKET }}" --delete
+      - name: S3へ同期
+        run: aws s3 sync public "s3://${{ vars.STG_BUCKET }}" --delete --no-progress
 
       - name: CloudFrontのキャッシュを消す
         run: aws cloudfront create-invalidation --distribution-id "${{ vars.STG_DISTRIBUTION_ID }}" --paths "/*"

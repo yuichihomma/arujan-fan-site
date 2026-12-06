@@ -1,0 +1,2 @@
+# 生成したHTML（go run ./cmd/build の出力）。GitHub Actions で毎回作るのでコミットしない（設計書13.5）
+/public/

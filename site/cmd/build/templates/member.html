@@ -1,0 +1,24 @@
+{{define "content"}}
+{{with .Member}}
+<div class="member-head">
+  {{if .Avatar}}<img class="avatar large" src="{{deref .Avatar}}" alt="" width="96" height="96" referrerpolicy="no-referrer">{{end}}
+  <div>
+    <h2>{{.Name}}</h2>
+    {{if .Links}}<ul class="links">{{range .Links}}<li><a href="{{.URL}}" rel="noopener" target="_blank">{{.Label}}</a></li>{{end}}</ul>{{end}}
+  </div>
+</div>
+{{end}}
+
+<h3>参加した配信（{{len .Appearances}}回）</h3>
+{{if .Appearances}}
+<ul class="appearances">
+  {{range .Appearances}}
+  <li>
+    <a href="{{dayURL .Day.Date}}">{{dateLabel .Day.Date}}</a>
+    <span class="section-label">{{.Section.Label}}</span>
+    {{template "game" .Section}}
+  </li>
+  {{end}}
+</ul>
+{{else}}<p class="muted">まだ記録がありません。</p>{{end}}
+{{end}}

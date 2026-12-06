@@ -1,0 +1,40 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{if .Title}}{{.Title}} | {{end}}アルジャン アーカイブ</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="site-title" href="/">アルジャン アーカイブ</a>
+    <nav><a href="/">トップ</a><a href="/members/">メンバー</a></nav>
+  </header>
+  <main>
+{{template "content" .Body}}
+  </main>
+  <footer class="site-footer">非公式のファンサイトです。動画の権利は各配信者に帰属します。</footer>
+</body>
+</html>
+{{end}}
+
+{{/* 月ごと・トップの一覧で使う、区切り1つの要約（ゲーム名と参加者の名前） */}}
+{{define "sectionSummary"}}
+<li class="section-summary">
+  <span class="section-label">{{.Label}}</span>
+  {{template "game" .}}
+  <span class="names">{{range $i, $p := .Members}}{{if $i}}、{{end}}<a href="{{memberURL $p.ID}}">{{(member $p.ID).Name}}</a>{{end}}</span>
+</li>
+{{end}}
+
+{{define "game"}}{{if .Game}}<span class="game">{{deref .Game}}</span>{{else}}<span class="game unknown">ゲーム未記入</span>{{end}}{{if .Tournament}} <span class="tournament">{{deref .Tournament}}</span>{{end}}{{if .Title}} <span class="section-title">{{deref .Title}}</span>{{end}}{{end}}
+
+{{define "dayCard"}}
+<article class="day-card">
+  <h3><a href="{{dayURL .Date}}">{{dateLabel .Date}}</a></h3>
+  {{if .NoStream}}<p class="muted">配信なし</p>
+  {{else if not .Sections}}<p class="muted">記録なし</p>
+  {{else}}<ul class="sections">{{range .Sections}}{{template "sectionSummary" .}}{{end}}</ul>{{end}}
+</article>
+{{end}}

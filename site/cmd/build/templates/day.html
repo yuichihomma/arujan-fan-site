@@ -1,0 +1,45 @@
+{{define "content"}}
+{{with .Day}}
+<h2>{{dateLabel .Date}}</h2>
+<p class="breadcrumb"><a href="{{monthURL (slice .Date 0 7)}}">{{monthLabel (slice .Date 0 7)}}の一覧へ</a></p>
+
+{{if .NoStream}}<p class="muted">この日は配信がありませんでした。</p>{{end}}
+
+{{if or .Official .OfficialEdited}}
+<ul class="official">
+  {{with .Official}}<li>公式配信: {{template "videoLink" .}}</li>{{end}}
+  {{with .OfficialEdited}}<li>公式編集動画: {{template "videoLink" .}}</li>{{end}}
+</ul>
+{{end}}
+
+{{range .Sections}}
+<section class="section">
+  <h3><span class="section-label">{{.Label}}</span> {{template "game" .}}</h3>
+  <ul class="participants">
+    {{range .Members}}{{template "participant" .}}{{end}}
+  </ul>
+</section>
+{{end}}
+{{end}}
+
+<nav class="pager">
+  {{if .Prev}}<a href="{{dayURL .Prev}}">← {{dateLabel .Prev}}</a>{{else}}<span></span>{{end}}
+  {{if .Next}}<a href="{{dayURL .Next}}">{{dateLabel .Next}} →</a>{{end}}
+</nav>
+{{end}}
+
+{{define "videoLink"}}{{if .URL}}<a href="{{deref .URL}}" rel="noopener" target="_blank">{{if .Title}}{{deref .Title}}{{else}}動画{{end}}</a>{{else}}{{deref .Title}}{{end}}{{end}}
+
+{{define "participant"}}
+{{$m := member .ID}}
+<li class="participant">
+  {{if and .VideoURL (not .MembersOnly) (not .URLExpired)}}
+    <a class="thumb" href="{{deref .VideoURL}}" rel="noopener" target="_blank">
+      {{with thumbnail (deref .VideoURL)}}<img src="{{.}}" alt="" loading="lazy" width="320" height="180">{{else}}<span class="thumb-text">動画を開く</span>{{end}}
+    </a>
+  {{else}}
+    <span class="thumb none">{{if .MembersOnly}}メンバー限定{{else if .URLExpired}}動画は公開終了{{else if .NoStream}}本人の配信なし{{else}}動画未登録{{end}}</span>
+  {{end}}
+  <a class="name" href="{{memberURL .ID}}">{{$m.Name}}</a>
+</li>
+{{end}}

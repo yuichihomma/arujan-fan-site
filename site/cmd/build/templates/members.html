@@ -1,0 +1,16 @@
+{{define "content"}}
+<h2>メンバー</h2>
+<ul class="member-grid">
+  {{range .}}
+  <li>
+    <a href="{{memberURL .Member.ID}}">
+      {{template "avatar" .Member}}
+      <span class="name">{{.Member.Name}}</span>
+      <span class="muted">{{.Count}}回</span>
+    </a>
+  </li>
+  {{end}}
+</ul>
+{{end}}
+
+{{define "avatar"}}{{if .Avatar}}<img class="avatar" src="{{deref .Avatar}}" alt="" loading="lazy" width="64" height="64" referrerpolicy="no-referrer">{{else}}<span class="avatar none"></span>{{end}}{{end}}
