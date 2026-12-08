@@ -299,15 +299,21 @@ class ArchiveImportController extends Controller
     {
         $validated = $request->validate([
             'sheet_row' => ['required', 'integer'],
+            'url' => ['required', 'string'],
             'member_id' => ['required', 'integer', 'exists:members,id'],
             'section_id' => ['required', 'integer', 'exists:archive_sections,id'],
         ]);
 
-        $orchestrator->commitRow(
+        $committed = $orchestrator->commitRow(
             (int) $validated['sheet_row'],
+            $validated['url'],
             (int) $validated['member_id'],
             (int) $validated['section_id']
         );
+
+        if (!$committed) {
+            return redirect()->route('admin.archive-import.review')->with('error', 'この候補はもう保存か削除されています。画面を読み直しました。');
+        }
 
         $eventDate = ArchiveSection::with('onedayarchive')->find($validated['section_id'])?->onedayarchive?->event_date;
 
@@ -323,13 +329,14 @@ class ArchiveImportController extends Controller
     public function bulkCommit(Request $request, ArchiveImportOrchestrator $orchestrator)
     {
         $validated = $request->validate([
-            'sheet_rows' => ['required', 'array', 'min:1'],
-            'sheet_rows.*' => ['integer'],
+            'rows' => ['required', 'array', 'min:1'],
+            'rows.*.sheet_row' => ['required', 'integer'],
+            'rows.*.url' => ['required', 'string'],
             'section_id' => ['required', 'integer', 'exists:archive_sections,id'],
         ]);
 
         $result = $orchestrator->commitRows(
-            array_map('intval', $validated['sheet_rows']),
+            array_values($validated['rows']),
             (int) $validated['section_id']
         );
 
@@ -354,9 +361,12 @@ class ArchiveImportController extends Controller
     {
         $validated = $request->validate([
             'sheet_row' => ['required', 'integer'],
+            'url' => ['required', 'string'],
         ]);
 
-        $orchestrator->discardRow((int) $validated['sheet_row']);
+        if (!$orchestrator->discardRow((int) $validated['sheet_row'], $validated['url'])) {
+            return redirect()->route('admin.archive-import.review')->with('error', 'この候補はもう保存か削除されています。画面を読み直しました。');
+        }
 
         return redirect()
             ->route('admin.archive-import.review')

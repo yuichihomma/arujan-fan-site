@@ -30,6 +30,12 @@
             </div>
         @endif
 
+        @if (session('error'))
+            <div class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
+                {{ session('error') }}
+            </div>
+        @endif
+
         @if ($fetchResult)
             <div class="mb-6 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
                 <p class="font-bold">{{ $fetchResult['message'] ?? '' }}</p>
@@ -117,7 +123,7 @@
                             @endphp
                             <tr class="border-b border-gray-200 align-top">
                                 <td class="p-3">
-                                    <input type="checkbox" class="bulk-row-checkbox" value="{{ $row['sheet_row'] }}">
+                                    <input type="checkbox" class="bulk-row-checkbox" value="{{ $row['sheet_row'] }}" data-url="{{ $row['url'] }}">
                                 </td>
                                 <td class="p-3">{{ $row['platform'] }}</td>
                                 <td class="p-3">{{ $row['member_name'] }}</td>
@@ -136,6 +142,7 @@
                                             <form action="{{ route('admin.archive-import.commit') }}" method="POST" class="flex items-center gap-2">
                                                 @csrf
                                                 <input type="hidden" name="sheet_row" value="{{ $row['sheet_row'] }}">
+                                                <input type="hidden" name="url" value="{{ $row['url'] }}">
                                                 <input type="hidden" name="member_id" value="{{ $row['member_id'] }}">
                                                 <select name="section_id" class="rounded-lg border border-gray-300 px-2 py-1">
                                                     @foreach ($candidateSections as $section)
@@ -155,6 +162,7 @@
                                         <form action="{{ route('admin.archive-import.discard') }}" method="POST">
                                             @csrf
                                             <input type="hidden" name="sheet_row" value="{{ $row['sheet_row'] }}">
+                                                <input type="hidden" name="url" value="{{ $row['url'] }}">
                                             <button type="submit" class="rounded-lg border border-gray-300 px-3 py-1 text-gray-700 hover:bg-gray-50">
                                                 削除
                                             </button>
@@ -174,6 +182,17 @@
 document.addEventListener('DOMContentLoaded', function () {
     const checkboxes = () => document.querySelectorAll('.bulk-row-checkbox');
     const countEl = document.getElementById('bulk-selected-count');
+
+    // 保存・削除は1回押したら、画面が読み直されるまで押せないようにする（設計書11.8。
+    // 古い画面のまま押すと、スプシの行が繰り上がった後の番号を送ってしまうため）。
+    function disableActions() {
+        document.querySelectorAll('#bulk-commit-btn, form[action$="/archive-import/commit"] button, form[action$="/archive-import/discard"] button')
+            .forEach(btn => { btn.disabled = true; btn.classList.add('opacity-50', 'cursor-not-allowed'); });
+    }
+    document.querySelectorAll('form[action$="/archive-import/commit"], form[action$="/archive-import/discard"]')
+        .forEach(form => form.addEventListener('submit', disableActions));
+    // 戻るボタンで押せないままの古い画面が出たときは、読み直して今のスプシの行を出す。
+    window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
     if (!countEl) {
         return;
@@ -211,10 +230,18 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         const hiddenInputsBox = document.getElementById('bulk-hidden-inputs');
-        hiddenInputsBox.innerHTML = checked.map(cb => `
-            <input type="hidden" name="sheet_rows[]" value="${cb.value}">
-        `).join('');
+        hiddenInputsBox.innerHTML = '';
+        checked.forEach((cb, i) => {
+            for (const [key, value] of [['sheet_row', cb.value], ['url', cb.dataset.url]]) {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = `rows[${i}][${key}]`;
+                input.value = value;
+                hiddenInputsBox.appendChild(input);
+            }
+        });
 
+        disableActions();
         document.getElementById('bulk-commit-form').submit();
     });
 });

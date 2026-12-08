@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 毎日12:00に候補を取り込む（設計書11.7）。
+     登録: cp scripts/launchd/local.arujan.daily-candidates.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/local.arujan.daily-candidates.plist
+     解除: launchctl unload ~/Library/LaunchAgents/local.arujan.daily-candidates.plist
+     Macが寝ていて12:00を過ぎたときは、起きたときに1回だけ動く。 -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.arujan.daily-candidates</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/honmayuuichi/arujan-fan-site/scripts/daily-candidates.sh</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>12</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/Users/honmayuuichi/arujan-fan-site/storage/logs/daily-candidates.launchd.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/honmayuuichi/arujan-fan-site/storage/logs/daily-candidates.launchd.log</string>
+</dict>
+</plist>

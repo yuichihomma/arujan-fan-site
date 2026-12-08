@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ArchiveCandidate;
 use App\Models\ArchiveSection;
 use App\Models\Game;
 use App\Models\Member;
 use App\Models\Onedayarchive;
+use App\Services\Archive\CandidatePresenter;
 use App\Services\Archive\ParticipantComputationService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -33,7 +35,32 @@ class AdminSpecialArchiveController extends Controller
             'name' => $member->name,
         ])->values();
 
-        return view('admin.archives.special', compact('sections', 'members', 'games', 'allMembersForJs', 'registeredGameNamesForJs'));
+        // 登録済みの特別回の「メンバー追加」に出す、その日の候補の数（却下は数えない。設計書11.5）
+        $sectionDates = $sections
+            ->map(fn (ArchiveSection $section) => $section->onedayarchive?->event_date)
+            ->filter()
+            ->map(fn ($date) => Carbon::parse($date)->format('Y-m-d'))
+            ->values();
+        $candidateCounts = ArchiveCandidate::query()
+            ->whereIn('event_date', $sectionDates)
+            ->where('status', '!=', ArchiveCandidate::STATUS_REJECTED)
+            ->get(['event_date', 'status'])
+            ->groupBy(fn (ArchiveCandidate $candidate) => $candidate->event_date->format('Y-m-d'))
+            ->map(fn ($list) => ['active' => $list->count(), 'pending' => $list->where('status', ArchiveCandidate::STATUS_PENDING)->count()]);
+
+        return view('admin.archives.special', compact('sections', 'members', 'games', 'allMembersForJs', 'registeredGameNamesForJs', 'candidateCounts'));
+    }
+
+    /**
+     * その日の候補（全部の枠）。特別回の管理画面のポップアップ用（設計書11.5）。
+     */
+    public function candidates(Request $request, CandidatePresenter $presenter)
+    {
+        $validated = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+        ]);
+
+        return response()->json(['candidates' => $presenter->forDate($validated['date'])]);
     }
 
     public function store(Request $request)
@@ -45,6 +72,8 @@ class AdminSpecialArchiveController extends Controller
             'members' => ['nullable', 'array'],
             'members.*.selected' => ['nullable'],
             'members.*.video_url' => ['nullable', 'string', 'max:2048'],
+            'approved_candidates' => ['nullable', 'array'],
+            'approved_candidates.*' => ['integer'],
         ]);
 
         $date = $validated['event_date'];
@@ -63,6 +92,14 @@ class AdminSpecialArchiveController extends Controller
         if (!$existingSpecialSection && $archive && $archive->hasNonSpecialContent()) {
             throw ValidationException::withMessages([
                 'event_date' => "{$date} は通常アーカイブとして既に登録されているため、特別回として登録できません。",
+            ]);
+        }
+
+        // ゲーム欄は、登録済みのゲームか未設定だけ保存できる（設計書11.6）。今の値から変えていないものは通す
+        $currentSpecial = $archive?->sections()->where('section_type', 'special')->first();
+        if (!Game::isSelectableName($validated['game_genre'] ?? '', $currentSpecial?->game_genre)) {
+            throw ValidationException::withMessages([
+                'game_genre' => "ゲーム「{$validated['game_genre']}」は登録されていません。一覧から選ぶか、新しいゲームとして登録してください。",
             ]);
         }
 
@@ -118,6 +155,13 @@ class AdminSpecialArchiveController extends Controller
         // 既存の参加者を消さないよう、追加・更新のみ行う（sync()は使わない）
         $section->members()->syncWithoutDetaching($memberData);
 
+        // ポップアップから「フォームに入れた」候補は、保存できたときだけ承認にする（設計書11.5）
+        if (!empty($validated['approved_candidates'])) {
+            ArchiveCandidate::whereIn('id', $validated['approved_candidates'])
+                ->where('event_date', $date)
+                ->update(['status' => ArchiveCandidate::STATUS_APPROVED, 'decided_at' => now()]);
+        }
+
         return redirect()
             ->route('admin.archives.special.index')
             ->with('success', "{$date} の特別回を登録しました。");
@@ -135,6 +179,12 @@ class AdminSpecialArchiveController extends Controller
             'members' => ['nullable', 'array'],
             'members.*.video_url' => ['nullable', 'string', 'max:2048'],
         ]);
+
+        if (!Game::isSelectableName($validated['game_genre'] ?? '', $section->game_genre)) {
+            throw ValidationException::withMessages([
+                'game_genre' => "ゲーム「{$validated['game_genre']}」は登録されていません。一覧から選ぶか、新しいゲームとして登録してください。",
+            ]);
+        }
 
         $section->update([
             'game_genre' => $validated['game_genre'] ?? '',

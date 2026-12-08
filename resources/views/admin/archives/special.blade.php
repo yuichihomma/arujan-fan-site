@@ -49,18 +49,23 @@
                     <p class="mt-1 text-xs text-gray-500">
                         通常アーカイブとして既に参加者が登録されている日付は選べません。
                     </p>
+                    {{-- その日の候補（設計書11.5）。日付を選ぶと件数を取りに行き、1件以上あれば出す --}}
+                    <button type="button" id="new-special-candidates-btn" style="display: none"
+                            class="special-candidate-btn mt-3 whitespace-pre-line text-left rounded-lg border border-indigo-400 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                            data-form="new" data-save-label="特別回を登録"></button>
+                    <div id="new-special-approved-candidates"></div>
                 </div>
 
                 <div>
                     <label class="mb-2 block text-sm font-medium text-gray-700">ゲームジャンル</label>
-                    <select id="new-special-game-genre" name="game_genre" class="w-full rounded-lg border border-gray-300 bg-white px-4 py-3">
-                        <option value="">未設定</option>
-                        @foreach($games as $game)
-                            <option value="{{ $game->name }}" @selected(old('game_genre') === $game->name)>
-                                {{ $game->name }}
-                            </option>
-                        @endforeach
-                    </select>
+                    {{-- 検索して選ぶ・無ければその場で登録（設計書11.6） --}}
+                    @include('admin.archives.partials.game-picker', [
+                        'id' => 'new-special-game-genre',
+                        'name' => 'game_genre',
+                        'value' => old('game_genre', ''),
+                        'current' => '',
+                        'inputClass' => 'w-full rounded-lg border border-gray-300 px-4 py-3',
+                    ])
                 </div>
 
                 <div>
@@ -148,15 +153,14 @@
                     <div onclick="event.stopPropagation()" class="flex items-start gap-3">
                         <div>
                             <label class="mb-1 block text-xs font-medium text-gray-700">ゲームジャンル</label>
-                            <input
-                                type="text"
-                                id="special-genre-input-{{ $section->id }}"
-                                name="game_genre"
-                                form="special-update-form-{{ $section->id }}"
-                                value="{{ old('game_genre', $section->game_genre) }}"
-                                class="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                                placeholder="例: 対抗戦"
-                            >
+                            @include('admin.archives.partials.game-picker', [
+                                'id' => "special-genre-input-{$section->id}",
+                                'name' => 'game_genre',
+                                'value' => old('game_genre', $section->game_genre),
+                                'current' => $section->game_genre,
+                                'form' => "special-update-form-{$section->id}",
+                                'inputClass' => 'w-64 rounded-lg border border-gray-300 px-3 py-2 text-sm',
+                            ])
                         </div>
 
                         <div>
@@ -170,18 +174,6 @@
                                 class="rounded-lg border border-gray-300 px-3 py-2 text-sm"
                                 placeholder="例: アルジャン大運動会"
                             >
-                        </div>
-                        <div id="special-genre-badge-{{ $section->id }}" class="mt-2 hidden items-center gap-2">
-                            <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
-                                ⚠ ゲーム未登録
-                            </span>
-                            <button
-                                type="button"
-                                class="register-game-btn rounded-lg border border-amber-400 bg-white px-2 py-1 text-xs font-bold text-amber-700 hover:bg-amber-50"
-                                data-section-id="{{ $section->id }}"
-                            >
-                                このゲームを登録する
-                            </button>
                         </div>
                     </div>
                 </summary>
@@ -274,6 +266,17 @@
 
                         <label class="block text-xs font-medium text-gray-700">参加者を追加</label>
 
+                        @php
+                            $sectionDate = $section->onedayarchive?->event_date ? \Carbon\Carbon::parse($section->onedayarchive->event_date)->format('Y-m-d') : null;
+                            $sectionCandidateCount = $sectionDate ? ($candidateCounts[$sectionDate] ?? null) : null;
+                        @endphp
+                        @if($sectionCandidateCount)
+                            {{-- その日の候補（設計書11.5）。却下は数えない --}}
+                            <button type="button" class="special-candidate-btn whitespace-pre-line text-left rounded-lg border border-indigo-400 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                                    data-form="{{ $section->id }}" data-date="{{ $sectionDate }}" data-save-label="追加する">この日の候補 {{ $sectionCandidateCount['active'] }}件@if($sectionCandidateCount['pending'])（未判定 {{ $sectionCandidateCount['pending'] }}）@endif</button>
+                        @endif
+                        <div id="add-member-approved-{{ $section->id }}"></div>
+
                         <div class="relative">
                             <input
                                 type="text"
@@ -309,6 +312,17 @@
     @endforelse
 </div>
 
+{{-- 候補ポップアップ（設計書11.5）。日別編集画面と共通の部品 --}}
+@include('admin.archives.partials.candidate-dialog', ['saveLabel' => '特別回を登録'])
+
+<script type="application/json" id="special-candidate-data">
+{!! \Illuminate\Support\Js::encode([
+    'listUrl' => route('admin.archives.special.candidates'),
+    'statusUrlTemplate' => route('admin.archives.candidates.status', ['date' => '__DATE__', 'candidate' => '__ID__']),
+    'sectionLabels' => ['pre' => '0次会', 'primary' => '1次会', 'secondary' => '2次会', 'third' => '3次会', 'fourth' => '4次会', 'special' => '特別回'],
+]) !!}
+</script>
+
 <script type="application/json" id="all-members-data">
 {!! \Illuminate\Support\Js::encode($allMembersForJs) !!}
 </script>
@@ -341,25 +355,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const allMembers = JSON.parse(document.getElementById('all-members-data').textContent);
     const specialGameData = JSON.parse(document.getElementById('special-game-data').textContent);
-    const registeredGameNames = new Set(specialGameData.registeredGameNames.map(name => name.toLowerCase()));
-
-    function updateSpecialGenreBadge(sectionId) {
-        const input = document.getElementById(`special-genre-input-${sectionId}`);
-        const badge = document.getElementById(`special-genre-badge-${sectionId}`);
-        if (!input || !badge) return;
-
-        const value = input.value.trim();
-        const isUnregistered = value !== '' && !registeredGameNames.has(value.toLowerCase());
-
-        badge.classList.toggle('hidden', !isUnregistered);
-        badge.classList.toggle('flex', isUnregistered);
-    }
-
-    document.querySelectorAll('[id^="special-genre-input-"]').forEach(function (input) {
-        const sectionId = input.id.replace('special-genre-input-', '');
-        updateSpecialGenreBadge(sectionId);
-        input.addEventListener('input', () => updateSpecialGenreBadge(sectionId));
-    });
+    // ゲーム欄は partials/game-picker.blade.php（設計書11.6）
 
     document.querySelectorAll('input[id^="special-video-url-"]').forEach(function (input) {
         const suffix = input.id.replace('special-video-url-', '');
@@ -371,41 +367,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    document.querySelectorAll('.register-game-btn').forEach(function (button) {
-        button.addEventListener('click', function () {
-            const sectionId = button.dataset.sectionId;
-            const input = document.getElementById(`special-genre-input-${sectionId}`);
-            const name = input?.value.trim();
-            if (!name) return;
-
-            const csrfToken = document.querySelector('input[name="_token"]').value;
-            button.disabled = true;
-
-            fetch(specialGameData.registerGameUrl, {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ name }),
-            })
-                .then(response => {
-                    if (!response.ok) throw new Error('failed');
-                    return response.json();
-                })
-                .then(data => {
-                    registeredGameNames.add(data.name.toLowerCase());
-                    updateSpecialGenreBadge(sectionId);
-                })
-                .catch(() => {
-                    alert('ゲームの登録に失敗しました。時間を置いて再度お試しください。');
-                })
-                .finally(() => {
-                    button.disabled = false;
-                });
-        });
-    });
 
     function setupMemberSelector(config) {
         const searchInput = document.getElementById(config.searchId);
@@ -496,6 +457,22 @@ document.addEventListener('DOMContentLoaded', function () {
         // 検出された確認済みメンバーだけを追加する（要確認候補はアラートで知らせるのみ、
         // 通常アーカイブ編集画面のextractFromVideoと同じ「保存前の候補提示」の考え方）。
         // 既存の選択は上書きしない。
+        // 候補ポップアップの「フォームに入れる」（設計書11.5）。既に選んでいる人は、URLが空のときだけ候補のURLを入れる。
+        // 登録済みの特別回の参加者（excludeMemberIds）は入れない。
+        function addCandidateMembers(members) {
+            const excludeIds = config.excludeMemberIds || [];
+            members.forEach(member => {
+                if (excludeIds.includes(String(member.id))) return;
+                const selected = selectedMembers[member.id];
+                if (!selected) {
+                    selectedMembers[member.id] = { id: String(member.id), name: member.name, video_url: member.video_url || '' };
+                } else if (!selected.video_url && member.video_url) {
+                    selected.video_url = member.video_url;
+                }
+            });
+            renderSelectedMembers();
+        }
+
         function addExtractedMembers(members) {
             members.forEach(member => {
                 if (!selectedMembers[member.id]) {
@@ -627,9 +604,12 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         renderSelectedMembers();
+
+        return { addCandidateMembers };
     }
 
-    setupMemberSelector({
+    const memberSelectors = {};
+    memberSelectors.new = setupMemberSelector({
         searchId: 'new-special-member-search',
         suggestionsId: 'new-special-member-suggestions',
         tagsId: 'new-special-member-tags',
@@ -644,7 +624,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const specialSectionsData = JSON.parse(document.getElementById('special-sections-data').textContent);
 
     specialSectionsData.forEach(function (section) {
-        setupMemberSelector({
+        memberSelectors[section.id] = setupMemberSelector({
             searchId: `add-member-search-${section.id}`,
             suggestionsId: `add-member-suggestions-${section.id}`,
             tagsId: `add-member-tags-${section.id}`,
@@ -657,6 +637,86 @@ document.addEventListener('DOMContentLoaded', function () {
             genreInputId: `add-member-genre-${section.id}`,
         });
     });
+
+    // ---- 候補ポップアップ（設計書11.5） ----
+    // 新規登録は日付を選んだとき、登録済みの特別回は「この日の候補」を押したときに、その日の候補（全部の枠）を取りに行く。
+    const candidateData = JSON.parse(document.getElementById('special-candidate-data').textContent);
+    const candidateLists = {}; // 日付 → 候補の配列（判定を変えると中身も変わる）
+    let openButton = null;
+
+    async function loadCandidates(date) {
+        if (!candidateLists[date]) {
+            const res = await fetch(`${candidateData.listUrl}?date=${encodeURIComponent(date)}`, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error('候補を読み込めませんでした');
+            candidateLists[date] = (await res.json()).candidates;
+        }
+        return candidateLists[date];
+    }
+
+    const approvedBox = button => document.getElementById(
+        button.dataset.form === 'new' ? 'new-special-approved-candidates' : `add-member-approved-${button.dataset.form}`);
+
+    // ボタンの件数を直す。却下は数えず、残りが無ければボタンを消す
+    function refreshCandidateButton(button) {
+        const active = (candidateLists[button.dataset.date] || []).filter(c => c.status !== 'rejected');
+        const pending = active.filter(c => c.status === 'pending').length;
+        button.style.display = active.length ? '' : 'none';
+        button.textContent = `この日の候補 ${active.length}件` + (pending ? `（未判定 ${pending}）` : '');
+    }
+
+    const candidatePopup = window.createCandidateDialog({
+        statusUrlTemplate: candidateData.statusUrlTemplate,
+        sectionLabels: candidateData.sectionLabels,
+        groupBySection: true,
+        saveLabel: '特別回を登録',
+        isQueued: id => !!openButton && !!approvedBox(openButton).querySelector(`input[value="${id}"]`),
+        put(candidate, members) {
+            const selector = memberSelectors[openButton.dataset.form];
+            if (!selector) return null;
+            selector.addCandidateMembers(members);
+            const box = approvedBox(openButton);
+            if (!box.querySelector(`input[value="${candidate.id}"]`)) {
+                const input = document.createElement('input');
+                input.type = 'hidden'; input.name = 'approved_candidates[]'; input.value = candidate.id;
+                box.append(input);
+            }
+            return '参加メンバー';
+        },
+        onChange: () => openButton && refreshCandidateButton(openButton),
+    });
+
+    document.querySelectorAll('.special-candidate-btn').forEach(button => {
+        button.addEventListener('click', async () => {
+            try {
+                const list = await loadCandidates(button.dataset.date);
+                openButton = button;
+                candidatePopup.open(button.dataset.date, list, button.dataset.date, button.dataset.saveLabel);
+            } catch (e) {
+                alert(e.message);
+            }
+        });
+    });
+
+    // 新規登録: 日付を選んだら、その日の候補の件数を出す。日付を変えたら、入れた候補の承認の印は消す
+    const newDateInput = document.getElementById('new-special-event-date');
+    const newCandidateButton = document.getElementById('new-special-candidates-btn');
+    async function onNewDateChange() {
+        document.getElementById('new-special-approved-candidates').replaceChildren();
+        newCandidateButton.style.display = 'none';
+        const date = newDateInput.value;
+        newCandidateButton.dataset.date = date;
+        if (!date) return;
+        try {
+            await loadCandidates(date);
+            if (newCandidateButton.dataset.date === date) refreshCandidateButton(newCandidateButton);
+        } catch (e) {
+            // 候補が読めなくても、手で登録はできる
+        }
+    }
+    if (newDateInput && newCandidateButton) {
+        newDateInput.addEventListener('change', onNewDateChange);
+        if (newDateInput.value) onNewDateChange();
+    }
 
     document.querySelectorAll('.remove-special-member-btn').forEach(function (button) {
         button.addEventListener('click', function () {

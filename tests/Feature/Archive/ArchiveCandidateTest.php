@@ -85,7 +85,21 @@ class ArchiveCandidateTest extends TestCase
 
         $this->get(route('admin.archives.edit', ['date' => self::DATE]))
             ->assertOk()
+            ->assertSee('data-group="primary"', false)
             ->assertSee('候補 1件', false)
+            ->assertSee('枠外の候補 1件', false)
+            ->assertSee('724VyGCdBJ8', false);
+    }
+
+    public function test_rejected_candidates_are_not_counted_and_buttons_hide_when_all_rejected(): void
+    {
+        $this->importSample();
+        ArchiveCandidate::where('video_id', '724VyGCdBJ8')->update(['status' => ArchiveCandidate::STATUS_REJECTED]);
+
+        // 1次会の候補は全部却下 → ボタンを出さない。却下したものもポップアップの「却下した候補」用にデータには残す
+        $this->get(route('admin.archives.edit', ['date' => self::DATE]))
+            ->assertOk()
+            ->assertDontSee('data-group="primary"', false)
             ->assertSee('枠外の候補 1件', false)
             ->assertSee('724VyGCdBJ8', false);
     }
@@ -135,6 +149,58 @@ class ArchiveCandidateTest extends TestCase
             'member_id' => $osion->id,
             'video_url' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb',
         ]);
+    }
+
+    public function test_special_page_lists_all_candidates_of_the_day(): void
+    {
+        $this->importSample();
+
+        // 特別回の画面からは、枠で絞らずその日の全部の候補を出す（設計書11.5）
+        $json = $this->getJson(route('admin.archives.special.candidates', ['date' => self::DATE]))
+            ->assertOk()
+            ->json('candidates');
+        $this->assertEqualsCanonicalizing(['724VyGCdBJ8', 'bbbbbbbbbbb'], array_column($json, 'video_id'));
+
+        $this->getJson(route('admin.archives.special.candidates', ['date' => '12/05']))->assertStatus(422);
+    }
+
+    public function test_registering_a_special_approves_candidates_put_into_it(): void
+    {
+        $this->importSample();
+        $candidate = ArchiveCandidate::where('video_id', '724VyGCdBJ8')->first();
+        $other = ArchiveCandidate::where('video_id', 'bbbbbbbbbbb')->first();
+        $ids = Member::whereIn('name', ['ポン酢野郎', 'ハッチャン'])->pluck('id');
+
+        $this->post(route('admin.archives.special.store'), [
+            'event_date' => self::DATE,
+            'members' => $ids->mapWithKeys(fn ($id) => [$id => ['selected' => '1', 'video_url' => '']])->all(),
+            'approved_candidates' => [$candidate->id],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame(ArchiveCandidate::STATUS_APPROVED, $candidate->fresh()->status);
+        $this->assertSame(ArchiveCandidate::STATUS_PENDING, $other->fresh()->status);
+
+        // 登録済みの特別回には「この日の候補」ボタン（却下は数えない）
+        $other->update(['status' => ArchiveCandidate::STATUS_REJECTED]);
+        $this->get(route('admin.archives.special.index'))
+            ->assertOk()
+            ->assertSee('この日の候補 1件', false)
+            ->assertDontSee('この日の候補 1件（未判定', false);
+    }
+
+    public function test_registering_a_special_that_fails_does_not_approve(): void
+    {
+        $this->importSample();
+        $candidate = ArchiveCandidate::where('video_id', '724VyGCdBJ8')->first();
+
+        // メインメンバーが2人いないので登録できない → 承認にもならない
+        $this->post(route('admin.archives.special.store'), [
+            'event_date' => self::DATE,
+            'members' => [Member::where('name', 'りょもう')->value('id') => ['selected' => '1', 'video_url' => '']],
+            'approved_candidates' => [$candidate->id],
+        ])->assertSessionHasErrors('members');
+
+        $this->assertSame(ArchiveCandidate::STATUS_PENDING, $candidate->fresh()->status);
     }
 
     public function test_calendar_shows_pending_candidate_count(): void

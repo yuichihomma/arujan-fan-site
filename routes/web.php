@@ -54,6 +54,7 @@ Route::middleware('admin.auth')->prefix('admin')->group(function () {
 
     Route::get('/archives/special', [AdminSpecialArchiveController::class, 'index'])->name('admin.archives.special.index');
     Route::post('/archives/special', [AdminSpecialArchiveController::class, 'store'])->name('admin.archives.special.store');
+    Route::get('/archives/special/candidates', [AdminSpecialArchiveController::class, 'candidates'])->name('admin.archives.special.candidates');
     Route::post('/archives/special/extract-participants-from-video', [AdminSpecialArchiveController::class, 'extractParticipantsForNewRegistration'])->name('admin.archives.special.extract-participants-from-video-new');
     Route::post('/archives/special/{section}', [AdminSpecialArchiveController::class, 'update'])->name('admin.archives.special.update');
     Route::post('/archives/special/{section}/destroy', [AdminSpecialArchiveController::class, 'destroy'])->name('admin.archives.special.destroy');

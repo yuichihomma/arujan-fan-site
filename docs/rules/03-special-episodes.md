@@ -42,3 +42,7 @@
 - `hasNonSpecialContent()`（`31-37`）: 特別回以外の `section_type` で、かつ参加者が1人以上いるセクションが存在するか。空セクション（参加者0人）はカウントしない。
 
 以前は `hasSpecialSection()` で「特別回のある日は通常アーカイブ編集画面で編集・保存できない」ようにしていたが、削除された。現在は通常アーカイブ編集画面（`AdminArchiveController::edit()`, `app/Http/Controllers/Admin/AdminArchiveController.php:139-142`）が特別回のある日付でも開けて、特別回編集画面へのボタンを表示する。そのため、**1日に通常アーカイブと特別回が共存しうる**。
+
+## 候補ポップアップ
+
+特別回の管理画面でも、取り込み済みの候補（`archive_candidates`）から参加メンバーを入れられる（2026-12-06〜、設計書11.5）。詳細は [07-archive-candidates.md](07-archive-candidates.md#特別回の管理画面adminarchivesspecial)。

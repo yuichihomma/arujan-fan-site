@@ -3,6 +3,7 @@
 namespace Tests\Feature\Archive;
 
 use App\Models\Admin;
+use App\Models\Game;
 use App\Models\ArchiveSection;
 use App\Models\Member;
 use App\Models\Onedayarchive;
@@ -64,6 +65,7 @@ class SpecialArchiveAdditionalRegistrationTest extends TestCase
         $archive = $this->archive();
         $special = $this->sectionWithMembers($archive, 'special', [$ponzu, $natsu]);
         $this->sectionWithMembers($archive, 'primary', [$ponzu, $natsu]);
+        Game::create(['name' => 'Among Us']); // ゲーム欄は登録済みのゲームだけ保存できる（設計書11.6）
 
         $response = $this->post(route('admin.archives.special.store'), [
             'event_date' => self::DATE,

@@ -17,13 +17,13 @@
 
 ## 目次
 
-- [01-archive-extraction.md](01-archive-extraction.md) — 配信アーカイブ取得・参加者抽出条件（★7/15不具合の対象機能）
-- [02-archive-calendar.md](02-archive-calendar.md) — カレンダーアーカイブ編集（セクション構成・急遽不参加・ゲームジャンル推定・公式編集動画）
+- [01-archive-extraction.md](01-archive-extraction.md) — 配信アーカイブ取得・参加者抽出条件・確認画面の保存と削除（★7/15不具合の対象機能）
+- [02-archive-calendar.md](02-archive-calendar.md) — カレンダーアーカイブ編集（セクション構成・急遽不参加・ゲームジャンル推定・ゲーム欄・公式編集動画）
 - [03-special-episodes.md](03-special-episodes.md) — 特別回の管理
 - [04-amongus-stats.md](04-amongus-stats.md) — Among Us戦績（記録追加・解析下書き・レギュレーション・集計）
 - [05-members-admin.md](05-members-admin.md) — メンバー管理・管理者認証
 - [06-comments-unimplemented.md](06-comments-unimplemented.md) — コメント機能（★未実装であることの記録）
-- [07-archive-candidates.md](07-archive-candidates.md) — 候補ポップアップ（候補の取り込み・日別編集画面での承認・却下）
+- [07-archive-candidates.md](07-archive-candidates.md) — 候補ポップアップ（候補の取り込み・毎日の自動取り込み・日別編集画面での承認・却下）
 - [08-site-export.md](08-site-export.md) — 公開サイト用JSONの書き出し（site:export）
 
 ## 既知の重大な要注意点

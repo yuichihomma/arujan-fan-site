@@ -14,8 +14,15 @@ class GameController extends Controller
             'name' => ['required', 'string', 'max:255'],
         ]);
 
-        $game = Game::firstOrCreate(['name' => trim($validated['name'])]);
+        // 表記ゆれだけが違う名前（例: 「スプラトゥーン３」と「スプラトゥーン3」）は、新しく作らず登録済みのほうを返す（設計書11.6）
+        $name = trim($validated['name']);
+        $game = Game::findSameName($name);
+        $created = false;
+        if (!$game) {
+            $game = Game::create(['name' => $name]);
+            $created = true;
+        }
 
-        return response()->json(['id' => $game->id, 'name' => $game->name]);
+        return response()->json(['id' => $game->id, 'name' => $game->name, 'created' => $created]);
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ComputeArchiveParticipantsJob;
 use App\Jobs\ExtractParticipantsFromVideoJob;
 use App\Models\ArchiveCandidate;
+use App\Services\Archive\CandidatePresenter;
 use App\Models\ArchiveSectionAbsentMember;
 use App\Models\Onedayarchive;
 use App\Models\ArchiveSection;
@@ -16,6 +17,7 @@ use App\Services\GameGenreInferenceService;
 use App\Services\YoutubeMemberArchiveSyncService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -239,6 +241,18 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             'approved_candidates' => ['nullable', 'array'],
             'approved_candidates.*' => ['integer'],
         ]);
+
+        // ゲーム欄は、登録済みのゲームか未設定だけ保存できる（設計書11.6）。今の値から変えていないものは通す
+        $currentGenres = Onedayarchive::where('event_date', $date)->first()
+            ?->sections()->pluck('game_genre', 'section_type') ?? collect();
+        foreach (array_keys(self::SECTION_CONFIGS) as $type) {
+            $genre = $validated['sections'][$type]['genre'] ?? '';
+            if (!Game::isSelectableName($genre, $currentGenres[$type] ?? null)) {
+                throw ValidationException::withMessages([
+                    "sections.$type.genre" => self::SECTION_CONFIGS[$type] . "のゲーム「{$genre}」は登録されていません。一覧から選ぶか、新しいゲームとして登録してください。",
+                ]);
+            }
+        }
 
         // 人数ルール（1次会はメインメンバー2人以上など）は外した（設計書11.2、2026-12-06）。
         // 候補は人が見て保存するので、ソロ配信が勝手に入ることはない。
@@ -509,44 +523,10 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
      */
     private function candidatesForJs(string $date): array
     {
-        $candidates = ArchiveCandidate::with('member')
-            ->where('event_date', $date)
-            ->orderBy('started_at')
-            ->get();
-
-        $memberNames = Member::whereIn('id', $candidates->pluck('participant_member_ids')
-                ->merge($candidates->pluck('excluded_member_ids'))->flatten()->unique()->filter())
-            ->pluck('name', 'id');
-
         $grouped = [];
-        foreach ($candidates as $candidate) {
-            $key = array_key_exists($candidate->section_type ?? '', self::SECTION_CONFIGS) ? $candidate->section_type : 'other';
-            $grouped[$key][] = [
-                'id' => $candidate->id,
-                'video_id' => $candidate->video_id,
-                'video_url' => $candidate->video_url,
-                'title' => $candidate->title,
-                'member' => ['id' => $candidate->member_id, 'name' => $candidate->member?->name ?? ''],
-                'started_at' => $candidate->started_at?->format('H:i'),
-                'duration' => $candidate->duration,
-                'section_type' => $candidate->section_type,
-                'proposal' => $candidate->proposal,
-                'flags' => $candidate->flags,
-                'reasons' => $candidate->reasons,
-                'participants' => collect($candidate->participant_member_ids ?? [])
-                    ->filter(fn ($id) => $id !== $candidate->member_id && $memberNames->has($id))
-                    ->map(fn ($id) => ['id' => $id, 'name' => $memberNames[$id]])
-                    ->values()
-                    ->all(),
-                // 別の組とみなして外した人。ポップアップでは取り消し線で出し、押せば入れられる
-                'excluded' => collect($candidate->excluded_member_ids ?? [])
-                    ->filter(fn ($id) => $id !== $candidate->member_id && $memberNames->has($id))
-                    ->map(fn ($id) => ['id' => $id, 'name' => $memberNames[$id]])
-                    ->values()
-                    ->all(),
-                'status' => $candidate->status,
-                'status_label' => ArchiveCandidate::STATUS_LABELS[$candidate->status] ?? $candidate->status,
-            ];
+        foreach (app(CandidatePresenter::class)->forDate($date) as $candidate) {
+            $key = array_key_exists($candidate['section_type'] ?? '', self::SECTION_CONFIGS) ? $candidate['section_type'] : 'other';
+            $grouped[$key][] = $candidate;
         }
 
         return $grouped;

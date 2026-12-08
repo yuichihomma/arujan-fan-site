@@ -8,7 +8,6 @@ use App\Services\Archive\Contracts\PlatformArchiveFetcher;
 use App\Services\GameGenreInferenceService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -246,15 +245,36 @@ class ArchiveImportOrchestrator
     }
 
     /**
+     * 画面で見ていた行（番号とURL）が、今のスプシのどの行かを探す（設計書11.8）。
+     * 保存・削除のたびにスプシの行が繰り上がるので、番号だけで指すと別の行を指してしまう。
+     * 番号の行のURLが同じならその行、違えば同じURLの行を探す。見つからなければ null。
+     */
+    public static function locateRow(Collection $staged, int $sheetRow, string $url): ?array
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return null;
+        }
+
+        $atRow = $staged->firstWhere('sheet_row', $sheetRow);
+        if ($atRow && trim((string) $atRow['url']) === $url) {
+            return $atRow;
+        }
+
+        return $staged->first(fn (array $row) => trim((string) $row['url']) === $url);
+    }
+
+    /**
      * 指定したスプシ行のURLを、指定ArchiveSection・メンバーのvideo_urlとして確定保存する。
      * 呼び出し側（管理画面）で「このスプシ行をどのセクションに保存するか」を決めてから呼ぶ。
+     * 行がもう無い（保存・削除済み）ときは何もせず false を返す。
      */
-    public function commitRow(int $sheetRow, int $memberId, int $sectionId): void
+    public function commitRow(int $sheetRow, string $url, int $memberId, int $sectionId): bool
     {
-        $target = $this->staging->fetchStagedRows()->firstWhere('sheet_row', $sheetRow);
+        $target = self::locateRow($this->staging->fetchStagedRows(), $sheetRow, $url);
 
         if (!$target) {
-            throw new RuntimeException("スプシ上に行が見つかりません: row={$sheetRow}");
+            return false;
         }
 
         $section = ArchiveSection::findOrFail($sectionId);
@@ -262,32 +282,37 @@ class ArchiveImportOrchestrator
             $memberId => ['video_url' => $target['url']],
         ]);
 
-        $this->staging->deleteRow($sheetRow);
+        $this->staging->deleteRow((int) $target['sheet_row']);
+
+        return true;
     }
 
     /**
      * commitRowの複数行版。指定した複数のスプシ行を、まとめて同じセクションのvideo_urlとして確定する
      * （行ごとのmember_idはスプシ上の値を使うので、複数メンバー分を一度に保存できる）。
-     * 行削除は後続行の番号がずれるため、必ずsheet_rowの大きい方から処理する。
+     * $rows は [['sheet_row' => 画面で見ていた番号, 'url' => その行のURL], ...]。
+     * 行削除は後続行の番号がずれるため、今のスプシでの番号を先に全部決めてから、大きい方から処理する。
      */
-    public function commitRows(array $sheetRows, int $sectionId): array
+    public function commitRows(array $rows, int $sectionId): array
     {
-        $staged = $this->staging->fetchStagedRows()->keyBy('sheet_row');
+        $staged = $this->staging->fetchStagedRows();
         $section = ArchiveSection::findOrFail($sectionId);
 
-        $committed = 0;
-        $errors = [];
-
-        rsort($sheetRows);
-
-        foreach ($sheetRows as $sheetRow) {
-            $target = $staged->get($sheetRow);
-
+        $targets = [];
+        $missing = 0;
+        foreach ($rows as $row) {
+            $target = self::locateRow($staged, (int) $row['sheet_row'], (string) $row['url']);
             if (!$target) {
-                $errors[] = "スプシ上に行が見つかりません: row={$sheetRow}";
+                $missing++;
                 continue;
             }
+            $targets[(int) $target['sheet_row']] = $target;
+        }
 
+        krsort($targets);
+
+        $committed = 0;
+        foreach ($targets as $sheetRow => $target) {
             $section->members()->syncWithoutDetaching([
                 (int) $target['member_id'] => ['video_url' => $target['url']],
             ]);
@@ -296,14 +321,24 @@ class ArchiveImportOrchestrator
             $committed++;
         }
 
+        $errors = $missing > 0 ? ["{$missing}件はもう保存か削除されていました"] : [];
+
         return ['committed' => $committed, 'errors' => $errors];
     }
 
     /**
-     * 「削除」: 候補として不要な行をスプシから取り除く。DBには何も保存しない。
+     * 不要な候補行をスプシから取り除く。行がもう無いときは何もせず false を返す。
      */
-    public function discardRow(int $sheetRow): void
+    public function discardRow(int $sheetRow, string $url): bool
     {
-        $this->staging->deleteRow($sheetRow);
+        $target = self::locateRow($this->staging->fetchStagedRows(), $sheetRow, $url);
+
+        if (!$target) {
+            return false;
+        }
+
+        $this->staging->deleteRow((int) $target['sheet_row']);
+
+        return true;
     }
 }

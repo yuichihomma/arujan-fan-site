@@ -51,6 +51,15 @@
   - 最高スコアのジャンルを採用（同点時は配列順に依存、明確な優先順位はない）。
 - `AdminArchiveController::autofillGames()`（`246-282`）は、**`game_genre` が空、または文字列 `'Among Us'` のときだけ**推定結果で上書きする（手動設定済みの他ジャンルは保護される）。
 
+### ゲーム欄（検索して選ぶ・その場で登録、2026-12-06〜、設計書11.6）
+
+- 日別編集画面の0次会〜4次会のゲーム欄と、特別回の管理画面のゲーム欄（新規登録・登録済み）は、共通の部品 `resources/views/admin/archives/partials/game-picker.blade.php` を使う（`edit.blade.php:151`、`special.blade.php:62, 156`）。送るのは入力欄の文字そのもの。
+- 文字を打つと登録済みのゲームを部分一致で絞り込む（`game-picker.blade.php:98`）。比べるときは全角半角・大文字小文字・空白を無視する。一覧に無ければ「『○○』を新しいゲームとして登録」を出し、押すと `POST /admin/games`（`GameController.php`）でその場で登録して選ぶ（`game-picker.blade.php:74`）。ゲームの登録はフォームの保存を待たない。
+- 欄から離れたとき、表記ゆれだけが違う登録済みの名前があればそちらに直す（`game-picker.blade.php:133`）。
+- ゲームの登録（`GameController.php:19`）: 表記ゆれだけが違う登録済みのゲーム（`Game::findSameName()`、`Game.php:23`）があれば新しく作らず、そちらを返す（`created: false`）。比べる形は `Game::normalizeName()`（`Game.php:15`。`mb_convert_kana` の `asKV`＋小文字＋空白除去）。
+- 保存のとき、ゲーム欄は「空（未設定）」「登録済みのゲームの名前と完全一致」「今の値から変えていない」のどれかでなければエラー（`Game::isSelectableName()`、`Game.php:34`。呼び出しは `AdminArchiveController.php:250`、`AdminSpecialArchiveController.php:100, 183`）。「変えていない」を通すのは、旧DBにゲームに無い名前（GeoGuesser・アルジャン大運動会・アルジャン大運動会練習、2026-12-06時点）が入った区切りをそのまま保存できるようにするため。そういう欄は画面で「⚠ ゲームに未登録の名前です」と出る。
+- 「ゲーム内容と参加メンバーを抽出する」でゲーム名が入るのは、欄が空のときだけ（`edit.blade.php:817` 付近）。入れたあと欄の確認を走らせるので、未登録の名前なら赤く出て、登録するまで保存できない。
+
 ## 5. 公式編集動画
 
 `Onedayarchive` の `official_edited_title` / `official_edited_video_url` に1日1件だけ保持（各セクションのメンバー別 `video_url` とは別物）。`official_edited_video_url` は `app/Rules/OfficialYoutubeChannelUrl.php` でバリデーションされる（`AdminArchiveController.php:171`）が、無編集版の `official_video_url` にはこのバリデーションはかかっていない。
