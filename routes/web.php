@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AdminArchiveController;
 use App\Http\Controllers\Admin\ArchiveImportController;
 use App\Http\Controllers\Admin\AdminSpecialArchiveController;
 use App\Http\Controllers\Admin\GameController;
+use App\Http\Controllers\Admin\OfficialCandidateController;
 use App\Http\Controllers\Admin\AmongusRecordController;
 use App\Http\Controllers\Admin\AmongusAnalysisDraftController;
 use App\Http\Controllers\Admin\CalendarController as AdminCalendarController;
@@ -51,6 +52,11 @@ Route::middleware('admin.auth')->prefix('admin')->group(function () {
     Route::post('/archives/{date}/mark-absent', [AdminArchiveController::class, 'markAbsent'])->name('admin.archives.mark-absent');
     Route::post('/archives/{date}/remove-member', [AdminArchiveController::class, 'removeMember'])->name('admin.archives.remove-member');
     Route::post('/archives/{date}/candidates/{candidate}/status', [AdminArchiveController::class, 'updateCandidateStatus'])->name('admin.archives.candidates.status');
+
+    // 公式編集動画の候補（設計書11.9）
+    Route::get('/archives/official-candidates', [OfficialCandidateController::class, 'index'])->name('admin.archives.official-candidates.index');
+    Route::post('/archives/official-candidates/approve', [OfficialCandidateController::class, 'bulkApprove'])->name('admin.archives.official-candidates.approve');
+    Route::post('/archives/official-candidates/{candidate}/status', [OfficialCandidateController::class, 'updateStatus'])->name('admin.archives.official-candidates.status');
 
     Route::get('/archives/special', [AdminSpecialArchiveController::class, 'index'])->name('admin.archives.special.index');
     Route::post('/archives/special', [AdminSpecialArchiveController::class, 'store'])->name('admin.archives.special.store');

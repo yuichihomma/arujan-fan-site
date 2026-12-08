@@ -9,6 +9,7 @@ use App\Models\ArchiveCandidate;
 use App\Services\Archive\CandidatePresenter;
 use App\Models\ArchiveSectionAbsentMember;
 use App\Models\Onedayarchive;
+use App\Models\OfficialVideoCandidate;
 use App\Models\ArchiveSection;
 use App\Models\Member;
 use App\Models\Game;
@@ -67,6 +68,14 @@ $pendingCandidateCounts = ArchiveCandidate::where('status', ArchiveCandidate::ST
     ->pluck('aggregate', 'event_date')
     ->mapWithKeys(fn ($count, $date) => [Carbon::parse($date)->format('Y-m-d') => (int) $count]);
 
+// 公式編集動画の欄が空の日に、未判定の公式の候補の件数を出す（設計書11.3・11.9）
+$pendingOfficialCounts = OfficialVideoCandidate::where('status', OfficialVideoCandidate::STATUS_PENDING)
+    ->whereBetween('candidate_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+    ->selectRaw('candidate_date, COUNT(*) as aggregate')
+    ->groupBy('candidate_date')
+    ->pluck('aggregate', 'candidate_date')
+    ->mapWithKeys(fn ($count, $date) => [Carbon::parse($date)->format('Y-m-d') => (int) $count]);
+
 $calendarDays = [];
 
 for ($day = 1; $day <= $daysInMonth; $day++) {
@@ -79,6 +88,9 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         'date' => $date,
         'archive' => $archive,
         'pending_candidates' => $pendingCandidateCounts->get($date, 0),
+        'pending_official_candidates' => trim((string) $archive?->official_edited_video_url) === ''
+            ? $pendingOfficialCounts->get($date, 0)
+            : 0,
     ];
 }
         
@@ -202,10 +214,14 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
     });
 
     $candidatesForJs = $this->candidatesForJs($date);
+    // 公式編集動画の候補（設計書11.9）。その日に投稿された公式チャンネルの動画
+    $officialCandidatesForJs = OfficialVideoCandidate::whereDate('candidate_date', $date)
+        ->orderBy('published_at')->get()->map->toView()->values();
 
     return view('admin.archives.edit', compact(
         'date',
         'candidatesForJs',
+        'officialCandidatesForJs',
         'archive',
         'sectionsByType',
         'members',
@@ -240,6 +256,8 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             // 候補ポップアップで「フォームに入れる」を押した候補。保存したときに承認にする（設計書11.2）
             'approved_candidates' => ['nullable', 'array'],
             'approved_candidates.*' => ['integer'],
+            // 公式の候補ポップアップで「これにする」を押した候補（設計書11.9）
+            'approved_official_candidate' => ['nullable', 'integer'],
         ]);
 
         // ゲーム欄は、登録済みのゲームか未設定だけ保存できる（設計書11.6）。今の値から変えていないものは通す
@@ -286,6 +304,17 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             ArchiveCandidate::whereIn('id', $validated['approved_candidates'])
                 ->where('event_date', $date)
                 ->update(['status' => ArchiveCandidate::STATUS_APPROVED, 'decided_at' => now()]);
+        }
+
+        // 公式の候補は、保存した欄にその動画が入っているときだけ承認にする
+        if (!empty($validated['approved_official_candidate'])) {
+            $official = OfficialVideoCandidate::whereKey($validated['approved_official_candidate'])
+                ->whereDate('candidate_date', $date)->first();
+            if ($official && str_contains((string) $archive->official_edited_video_url, $official->video_id)) {
+                $official->status = OfficialVideoCandidate::STATUS_APPROVED;
+                $official->decided_at = now();
+                $official->save();
+            }
         }
 
         return redirect()

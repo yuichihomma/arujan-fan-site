@@ -167,6 +167,12 @@
                                         候補 {{ $day['pending_candidates'] }}
                                     </span>
                                 @endif
+                                @if(($day['pending_official_candidates'] ?? 0) > 0)
+                                    <span class="inline-flex items-center whitespace-nowrap rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700"
+                                          title="公式編集動画の欄が空の日の、未判定の公式の候補（設計書11.3・11.9）">
+                                        公式 {{ $day['pending_official_candidates'] }}
+                                    </span>
+                                @endif
                             </span>
                         </div>
 

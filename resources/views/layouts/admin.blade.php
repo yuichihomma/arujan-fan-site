@@ -31,6 +31,11 @@
                             配信アーカイブ取得
                         </a>
 
+                        <a href="{{ route('admin.archives.official-candidates.index') }}"
+                           class="block w-full rounded-2xl border border-gray-300 bg-gray-50 px-4 py-4 font-medium text-gray-700 hover:bg-gray-100">
+                            公式編集動画の候補
+                        </a>
+
                         <a href="{{ route('admin.members.index') }}"
                            class="block w-full rounded-2xl border border-gray-300 bg-gray-50 px-4 py-4 font-medium text-gray-700 hover:bg-gray-100">
                             メンバー追加・編集

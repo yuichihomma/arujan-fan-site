@@ -8,3 +8,5 @@ candidates-review.csv
 review-decisions.json
 review-result.csv
 daily/
+data-official/
+channels-official.json

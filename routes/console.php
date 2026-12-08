@@ -647,6 +647,25 @@ Artisan::command('archives:import-candidates
         return 0;
     })->purpose('判定案CSVを候補テーブルに取り込む（人の判定は残す）');
 
+Artisan::command('archives:import-official-candidates
+    {path : 公式チャンネルの保存ファイル（例: prototype/youtube-collector/data-official/raw/<チャンネルID>.json）}
+    {--from= : この日（YYYY-MM-DD）以降に投稿された動画だけ取り込む}
+    {--dry-run : 保存せずに件数だけ表示する}', function (\App\Services\Archive\OfficialCandidateImportService $importService) {
+        $dryRun = (bool) $this->option('dry-run');
+
+        try {
+            $result = $importService->import($this->argument('path'), $this->option('from') ?: null, $dryRun);
+        } catch (Throwable $exception) {
+            $this->error($exception->getMessage());
+
+            return 1;
+        }
+
+        $this->info(($dryRun ? '[dry-run] ' : '') . "新規 {$result['created']}件 / 更新 {$result['updated']}件 / 対象外 {$result['skipped']}件");
+
+        return 0;
+    })->purpose('公式チャンネルの動画を、公式編集動画の候補に取り込む（人の判定は残す。設計書11.9）');
+
 Artisan::command('archives:import-design-sheet
     {--member=* : Member name (= sheet tab name). Defaults to the members already marked ready}
     {--spreadsheet-id=1tTo610JYeHwBKYbvBefL55BxTaCLDGAcvoAZZvCf5c0 : 「アルジャン設計書」スプレッドシートID}

@@ -22,10 +22,12 @@
 
 - launchd（`scripts/launchd/local.arujan.daily-candidates.plist`、`~/Library/LaunchAgents/` に置いて登録）で毎日12:00に動く。Macが寝ていたら、起きたときに1回動く。
 - 同時に2つ動かない（`prototype/youtube-collector/daily/.lock`）。Docker の `arujan-mysql`・`arujan-php` が動いていなければ何もせずに失敗をログに残す。
-- 1. Goの `fetch` を `channels.json`（上限800ユニット）と `channels-sub.json`（上限200ユニット）で回す（`scripts/daily-candidates.sh:46`）。`-since 2022-12-01 -detail-keyword アルジャン`。`search.list` は使わない。
-- 2. Goの `candidates` で、今日から7日前（`DAYS`、`:17`）以降の候補だけ書き出す（`:57`）。
-- 3. 旧DBから登録済み動画ID・区切りごとの参加者・メンバー名を書き出し（`:61` 以降）、`prototype/youtube-collector/propose.py` で判定案を付ける（`:103`）。旧DBにURLがある動画は候補にしない。
-- 4. `archives:import-candidates` で取り込む（`:108`）。候補が0件なら取り込まない。
+- 1. Goの `fetch` を `channels.json`（上限800ユニット）と `channels-sub.json`（上限150ユニット）で回す（`scripts/daily-candidates.sh:48`）。`-since 2022-12-01 -detail-keyword アルジャン`。`search.list` は使わない。
+- 1'. 公式チャンネル（`.env` の `YOUTUBE_CHANNEL_ID`）は `channels-official.json` を作って、別のフォルダ `data-official/` に `fetch` する（上限50ユニット、`:58`）。メンバーの候補に混ざらないよう別にし、全動画が対象なので `-detail-keyword` は付けない。
+- 2. Goの `candidates` で、今日から7日前（`DAYS`、`:18`）以降の候補だけ書き出す（`:70`）。
+- 3. 旧DBから登録済み動画ID・区切りごとの参加者・メンバー名を書き出し（`:74` 以降）、`prototype/youtube-collector/propose.py` で判定案を付ける（`:116`）。旧DBにURLがある動画は候補にしない。
+- 4. `archives:import-candidates` で取り込む（`:121`）。候補が0件なら取り込まない。
+- 5. `archives:import-official-candidates --from=<7日前>` で公式編集動画の候補を取り込む（`:129`。下の「公式編集動画の候補」）。
 - 作業ファイルは `prototype/youtube-collector/daily/`（git管理外）。ログは `storage/logs/daily-candidates.log`（APIキーは出さない）。
 
 ## ポップアップ（共通の部品）
@@ -56,3 +58,19 @@
 ## カレンダー（`/admin/archives`）
 
 - その月の `pending` の候補を日付ごとに数え（`AdminArchiveController.php:61`）、1件以上ある日に「候補 ○」のバッジを出す（`index.blade.php:164-167`）。
+
+## 公式編集動画の候補（`official_video_candidates`、設計書11.9）
+
+- 置き場: `official_video_candidates`（`database/migrations/2026_12_08_000000_create_official_video_candidates_table.php`、モデル `app/Models/OfficialVideoCandidate.php`）。メンバーの候補（`archive_candidates`）とは別。
+- 取り込み: `archives:import-official-candidates <保存ファイル> [--from=YYYY-MM-DD] [--dry-run]`（`routes/console.php:650`、本体 `app/Services/Archive/OfficialCandidateImportService.php`）。YouTube APIは呼ばない。
+  - 候補にしない: 詳細が無い・非公開/削除済み・ショート（3分以下か、タイトル/概要欄に `#shorts`、タイトルに `youtube shorts`。旧の `isShortsVideo()` と同じ。`OfficialCandidateImportService::isShort()`）。
+  - 候補の日付は、投稿日時を日本時間にした日（`candidate_date`）。
+  - `actual_start` がある動画は `is_live`（生配信・プレミア公開。YouTubeのデータでは区別できない）。除かずに印を付ける。
+  - 同じ動画は中身を上書きするが、`status`・`decided_at` は `fillable` に入れていないので人の判定は消えない。
+- 日別編集画面: 「公式編集動画」の見出しの横に「公式の候補 ○件（未判定 ○）」ボタン（却下を除いて0件なら出さない）。ポップアップ（`resources/views/admin/archives/partials/official-candidate-dialog.blade.php`）でサムネイル・投稿日時・長さ・印（生配信・プレミア／今入っている／保存待ち）を出す。
+  - 「これにする」でタイトル・URLの欄と `approved_official_candidate` に入れる。保存したとき、欄のURLにその動画IDが入っていれば承認にする（`AdminArchiveController.php:299`）。別のURLに書き換えて保存したら承認しない。
+  - 「却下」「未判定に戻す」は `POST /admin/archives/official-candidates/{candidate}/status`（`OfficialCandidateController::updateStatus()`）。承認はここからは付けられない。
+- 過去分の一覧: `GET /admin/archives/official-candidates`（メニュー「公式編集動画の候補」、`OfficialCandidateController::index()`）。公式編集動画の欄が空で、未判定の候補がある日を新しい順に出す。
+  - その日の候補（却下を除く）が、生配信・プレミアでない1本だけの日にだけチェック欄を出す。それ以外は日付から日別編集画面で選ぶ。
+  - 「選んだ日に入れる」（`OfficialCandidateController::bulkApprove()`）は、サーバーで条件をもう一度確かめてから、空の欄にタイトルとURLを入れて承認にする。その日の行が無ければ、日別編集画面で新しい日を開いたときと同じ初期値で作る。条件に合わなかった件数を出す。
+  - 公式チャンネル以外のURLを弾く `OfficialYoutubeChannelUrl`（YouTube APIを呼ぶ）は、まとめて承認では通さない（候補は公式チャンネルから集めたものだけのため）。

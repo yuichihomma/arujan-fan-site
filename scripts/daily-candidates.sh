@@ -4,6 +4,7 @@
 #   2. Goの収集ツール candidates: 直近7日分の候補CSVを書き出す（APIは呼ばない）
 #   3. propose.py: 推定枠・推定参加者・判定案を付ける（旧DBの登録済み動画ID・区切り・メンバー名を読む）
 #   4. archives:import-candidates: archive_candidates に取り込む（人の判定は消さない）
+#   5. 公式チャンネル: 全動画の差分を data-official/raw/ に保存し、公式編集動画の候補に取り込む（設計書11.9）
 # ログは storage/logs/daily-candidates.log に追記する。APIキーはログに出さない。
 
 set -u -o pipefail
@@ -17,7 +18,8 @@ LOCK="$WORK/.lock"
 DAYS=7
 # 1回で使ってよいユニット数（合わせて1,000まで）
 BUDGET_MAIN=800
-BUDGET_SUB=200
+BUDGET_SUB=150
+BUDGET_OFFICIAL=50
 
 mkdir -p "$WORK" "$(dirname "$LOG")"
 exec >>"$LOG" 2>&1
@@ -51,6 +53,17 @@ for pair in "channels.json:$BUDGET_MAIN" "channels-sub.json:$BUDGET_SUB"; do
         || { echo "$out" | tail -20; fail "fetch（$channels）"; }
     echo "$out" | grep -E "スキップ|消費|停止" | sed "s/^/  $channels: /"
 done
+
+# 公式チャンネル（メンバーの候補と混ざらないよう別のフォルダに保存する。全動画が対象なので詳細も全部取る）
+OFFICIAL_ID="$(grep '^YOUTUBE_CHANNEL_ID=' "$ROOT/.env" | cut -d= -f2- | tr -d '"')"
+if [ -n "$OFFICIAL_ID" ]; then
+    printf '[{"name":"公式","channel_ids":["%s"]}]\n' "$OFFICIAL_ID" > channels-official.json
+    out="$(go run . fetch -channels channels-official.json -data data-official -budget "$BUDGET_OFFICIAL" -since 2022-12-01 2>&1)" \
+        || { echo "$out" | tail -20; fail "fetch（公式）"; }
+    echo "$out" | grep -E "スキップ|消費|停止" | sed "s/^/  公式: /"
+else
+    log ".env に YOUTUBE_CHANNEL_ID が無いので、公式チャンネルは飛ばします"
+fi
 unset YOUTUBE_API_KEY
 
 # 2. 候補CSV（直近 DAYS 日分）
@@ -109,6 +122,13 @@ if [ -f "$WORK/candidates-review.csv" ]; then
         | sed 's/^/  /' || fail "archives:import-candidates"
 else
     log "取り込む候補はありません"
+fi
+
+# 5. 公式編集動画の候補（直近 DAYS 日に投稿された分）
+if [ -n "$OFFICIAL_ID" ] && [ -f "data-official/raw/$OFFICIAL_ID.json" ]; then
+    docker exec arujan-php php artisan archives:import-official-candidates \
+        "prototype/youtube-collector/data-official/raw/$OFFICIAL_ID.json" --from="$FROM" \
+        | sed 's/^/  公式: /' || fail "archives:import-official-candidates"
 fi
 
 log "終了"

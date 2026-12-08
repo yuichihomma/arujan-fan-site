@@ -64,6 +64,8 @@
 
 `Onedayarchive` の `official_edited_title` / `official_edited_video_url` に1日1件だけ保持（各セクションのメンバー別 `video_url` とは別物）。`official_edited_video_url` は `app/Rules/OfficialYoutubeChannelUrl.php` でバリデーションされる（`AdminArchiveController.php:171`）が、無編集版の `official_video_url` にはこのバリデーションはかかっていない。
 
+公式チャンネルの動画を候補にして選ぶ仕組み（日別編集画面の「公式の候補」ボタン、過去分の一覧）は [07-archive-candidates.md](07-archive-candidates.md) の「公式編集動画の候補」。
+
 ## 6. 本登録時の「メインメンバー2人以上」ルール（2026-12-06に外した）
 
 `AdminArchiveController::update()` には、新規にセクションを登録するとき「1次会はメインメンバー2人以上、0次会・2次会以降はハッチャンがいるか2人以上」を要求するチェックがあったが、**2026-12-06に外した**（設計書 `docs/rebuild/design.md` 11.2）。今は日別編集画面から何人・誰でも保存できる。

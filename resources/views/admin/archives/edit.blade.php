@@ -77,7 +77,12 @@
         <div id="approved-candidates-inputs"></div>
 
         <div class="rounded-2xl border border-gray-200 bg-gray-50 p-6">
-            <h2 class="mb-4 text-xl font-bold text-gray-800">公式編集動画</h2>
+            <div class="mb-4 flex flex-wrap items-center gap-3">
+                <h2 class="text-xl font-bold text-gray-800">公式編集動画</h2>
+                <button type="button" id="official-candidates-btn" style="display: none"
+                        class="rounded-lg border border-green-400 bg-white px-3 py-1 text-sm font-bold text-green-700 hover:bg-green-50"></button>
+            </div>
+            <input type="hidden" name="approved_official_candidate" id="approved-official-candidate-input" value="">
 
             <input type="hidden" name="official_title" value="{{ old('official_title', $archive->official_title) }}">
             <input type="hidden" name="official_video_url" value="{{ old('official_video_url', $archive->official_video_url) }}">
@@ -274,6 +279,7 @@
 
 {{-- 候補ポップアップ（設計書11.2）。中身は共通の部品で描く --}}
 @include('admin.archives.partials.candidate-dialog', ['saveLabel' => '保存する'])
+@include('admin.archives.partials.official-candidate-dialog', ['candidates' => $officialCandidatesForJs])
 @endsection
 
 @php
