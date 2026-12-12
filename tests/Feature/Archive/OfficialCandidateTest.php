@@ -55,7 +55,7 @@ class OfficialCandidateTest extends TestCase
 
     public function test_import_skips_shorts_and_unavailable_and_marks_live(): void
     {
-        $this->assertSame(['created' => 3, 'updated' => 0, 'skipped' => 4], $this->import());
+        $this->assertSame(['created' => 3, 'updated' => 0, 'skipped' => 4, 'auto_approved' => 0], $this->import());
 
         $this->assertSame('2026-12-06', OfficialVideoCandidate::where('video_id', 'edited00001')->first()->candidate_date->toDateString());
         $this->assertSame('2026-12-07', OfficialVideoCandidate::where('video_id', 'edited00002')->first()->candidate_date->toDateString());
@@ -70,7 +70,7 @@ class OfficialCandidateTest extends TestCase
         $c->status = OfficialVideoCandidate::STATUS_REJECTED;
         $c->save();
 
-        $this->assertSame(['created' => 0, 'updated' => 2, 'skipped' => 5], $this->import('2026-12-06'));
+        $this->assertSame(['created' => 0, 'updated' => 2, 'skipped' => 5, 'auto_approved' => 0], $this->import('2026-12-06'));
         $this->assertSame(OfficialVideoCandidate::STATUS_REJECTED, $c->fresh()->status);
     }
 
@@ -102,6 +102,42 @@ class OfficialCandidateTest extends TestCase
             'approved_official_candidate' => $candidate->id,
         ])->assertRedirect();
         $this->assertSame(OfficialVideoCandidate::STATUS_APPROVED, $candidate->fresh()->status);
+    }
+
+    public function test_import_auto_approves_only_when_field_already_has_same_video(): void
+    {
+        $day = fn (string $date, string $url) => Onedayarchive::create(['event_date' => $date, 'official_title' => '', 'official_video_url' => '',
+            'thumbnail_url' => '', 'description' => '', 'official_edited_title' => '入っている', 'official_edited_video_url' => $url]);
+        // 12/6 は同じ動画（URLの形が違ってもIDで見る）、12/7 は別の動画、12/5 は同じ動画だが人が却下済み
+        $day('2026-12-06', 'https://youtu.be/edited00001?si=abc');
+        $day('2026-12-07', 'https://www.youtube.com/watch?v=otherother1');
+        $day('2026-12-05', 'https://www.youtube.com/watch?v=premiere001');
+
+        $this->import();
+        $premiere = OfficialVideoCandidate::where('video_id', 'premiere001')->first();
+        $premiere->status = OfficialVideoCandidate::STATUS_REJECTED;
+        $premiere->save();
+        OfficialVideoCandidate::where('video_id', 'edited00001')->update(['status' => OfficialVideoCandidate::STATUS_PENDING]);
+
+        $this->assertSame(1, $this->import()['auto_approved']);
+        $this->assertSame(OfficialVideoCandidate::STATUS_APPROVED, OfficialVideoCandidate::where('video_id', 'edited00001')->first()->status);
+        $this->assertSame(OfficialVideoCandidate::STATUS_PENDING, OfficialVideoCandidate::where('video_id', 'edited00002')->first()->status);
+        $this->assertSame(OfficialVideoCandidate::STATUS_REJECTED, $premiere->fresh()->status);
+    }
+
+    public function test_saving_day_edit_approves_same_video_without_choosing_it_in_popup(): void
+    {
+        $this->import();
+        config(['services.youtube.channel_id' => 'UCofficial']);
+        $this->mock(YoutubeMemberArchiveSyncService::class, function ($mock) {
+            $mock->shouldReceive('fetchVideosByUrls')->andReturn(collect([['channel_id' => 'UCofficial']]));
+        });
+
+        $this->post(route('admin.archives.update', ['date' => '2026-12-06']), [
+            'official_edited_title' => '手で入れた',
+            'official_edited_video_url' => 'https://www.youtube.com/watch?v=edited00001',
+        ])->assertRedirect();
+        $this->assertSame(OfficialVideoCandidate::STATUS_APPROVED, OfficialVideoCandidate::where('video_id', 'edited00001')->first()->status);
     }
 
     public function test_calendar_shows_official_badge_only_on_days_with_empty_field(): void

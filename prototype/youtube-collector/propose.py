@@ -1,6 +1,8 @@
 """候補（配信×「アルジャン」）に判定の案を付けるスクリプト（設計書11.7。毎日 scripts/daily-candidates.sh から動く）。
 
-使い方: python3 -I propose.py <candidates.csv> <db-video-ids.txt> <db-sections.tsv> <member-names.txt> <data/raw> <出力.csv>
+使い方: python3 -I propose.py <candidates.csv> <db-video-ids.txt> <db-sections.tsv> <member-names.txt> <data/raw[,他の保存フォルダ...]> <出力.csv>
+
+- 保存フォルダはカンマ区切りで複数渡せる（ツイキャスの録画を足すため。設計書11.10）。ツイキャスの動画IDは「tc:」付き。
 
 - 推定配信枠: 配信開始時刻（日本時間）を、旧サイトの時間帯（SectionTimeWindows）に当てはめる。
 - 推定参加者: 概要欄の参加者欄（【参加者】・めんばー・サムネ など、名前の並び）を主な根拠にする。
@@ -14,6 +16,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
@@ -79,13 +82,22 @@ member_names = [n.strip() for n in open(names_path, encoding="utf-8") if n.strip
 # 保存データ（概要欄と、キーワード無しの動画を探すため）
 raw_by_id = {}
 raw_by_member = defaultdict(list)
-for fn in os.listdir(raw_dir):
-    if not fn.endswith(".json"):
-        continue
-    a = json.load(open(os.path.join(raw_dir, fn), encoding="utf-8"))
-    for v in a["videos"]:
-        raw_by_id[v["id"]] = v
-        raw_by_member[a["member_name"]].append(v)
+for one_dir in raw_dir.split(","):
+    for fn in os.listdir(one_dir):
+        if not fn.endswith(".json"):
+            continue
+        a = json.load(open(os.path.join(one_dir, fn), encoding="utf-8"))
+        for v in a["videos"]:
+            raw_by_id[v["id"]] = v
+            raw_by_member[a["member_name"]].append(v)
+
+
+def video_id_of(url):
+    """YouTubeは動画ID、ツイキャスは「tc:」を付けた録画ID（CandidateImportService::videoIdFromUrl と同じ）。"""
+    m = re.search(r"twitcasting\.tv/[^/]+/movie/(\d+)", url)
+    if m:
+        return "tc:" + m.group(1)
+    return url.rsplit("=", 1)[1]
 
 STRIP = " \t　・-–—*★☆◆◇●○■□▶▷>＞:：/|｜()（）[]【】「」『』"
 
@@ -98,32 +110,97 @@ def clean_line(line):
     return line.strip(STRIP)
 
 
+# 字の違う書き方 → メンバー表の名前（設計書11.14）。見つけたら足す
+ALIASES = {"ひょう太朗": "ひょう太郎"}
+# 運営・主催の行の名前は参加者として読まない（設計書11.14）
+STAFF_LINE = re.compile(r"^[\W_]*(主催|運営)")
+# 概要欄の参加者欄の見出し（例:「【参加者】」「参加者一覧（敬称略）」「― 参加者の皆様 ―」）
+PARTICIPANT_HEADER = re.compile(r"参加者")
+HEADER_MAX = 25  # これより長い行は文（見出しではない）
+SEPARATOR = re.compile(r"^[\s◆◇⟡.·・\-–—=＝_＿━─―~〜*＊✿]+$")
+
+
+def norm(text):
+    """全角・半角をそろえ、行末の「。」を外す（桃＋→桃+、ちゃげぽよ。→ちゃげぽよ。設計書11.14）。"""
+    text = unicodedata.normalize("NFKC", text)
+    text = "\n".join(l.rstrip().rstrip("。") for l in text.split("\n"))
+    for alias, name in ALIASES.items():
+        text = text.replace(norm_name(alias), norm_name(name))
+    return text
+
+
+def norm_name(name):
+    return unicodedata.normalize("NFKC", name).strip().rstrip("。")
+
+
+def participant_block(text):
+    """概要欄に「参加者」の見出しがあれば、その下の名前の並び（空行・区切り線まで）を返す。無ければ None。"""
+    lines = text.split("\n")
+    block, found, i = [], False, 0
+    while i < len(lines):
+        line = lines[i].strip()
+        if PARTICIPANT_HEADER.search(line) and len(line) <= HEADER_MAX:
+            found = True
+            i += 1
+            while i < len(lines) and not lines[i].strip():  # 見出しのすぐ下の空行は飛ばす
+                i += 1
+            while i < len(lines) and lines[i].strip() and not SEPARATOR.match(lines[i].strip()):
+                if not PARTICIPANT_HEADER.search(lines[i]):  # 見出しが続くときは読み飛ばす
+                    block.append(lines[i])
+                i += 1
+            continue
+        i += 1
+    return "\n".join(block) if found else None
+
+
 def names_in(text, exclude=""):
-    """テキストに出てくるメンバー名。短い名前（2文字以下）は、行がその名前だけのときに限る。"""
+    """テキストに出てくるメンバー名。短い名前（2文字以下）は、行（か「/」「、」で区切った1つ）がその名前だけのときに限る。
+    運営・主催の行は読まない。名前は norm() でそろえてから比べる。"""
     found = set()
-    lines = {clean_line(l) for l in text.splitlines()}
+    raw_lines = [l for l in norm(text).splitlines() if not STAFF_LINE.search(l)]
+    text = "\n".join(raw_lines)
+    lines = {clean_line(l) for l in raw_lines}
+    lines |= {clean_line(t) for l in raw_lines for t in re.split(r"[/／、,，]", l)}
     for n in member_names:
         if n == exclude:
             continue
-        if n in lines:
+        key = norm_name(n)
+        if key in lines:
             found.add(n)
             continue
-        if len(n) <= 2:
+        if len(key) <= 2:
             continue
-        if re.fullmatch(r"[A-Za-z0-9 ._!+-]+", n):
-            if re.search(r"(?<![A-Za-z0-9])" + re.escape(n) + r"(?![A-Za-z0-9])", text):
+        if re.fullmatch(r"[A-Za-z0-9 ._!+-]+", key):
+            if re.search(r"(?<![A-Za-z0-9])" + re.escape(key) + r"(?![A-Za-z0-9])", text):
                 found.add(n)
-        elif n in text:
+        elif key in text:
             found.add(n)
     return found
 
 
+def participants_in(title, description, exclude=""):
+    """推定参加者の名前。概要欄に参加者欄があればそこだけを読み、無ければ概要欄全体を読む。タイトルはいつも読む（設計書11.14）。"""
+    block = participant_block(norm(description))
+    body = block if block is not None else description
+    return names_in(title + "\n" + body, exclude=exclude)
+
+
+# 「ストグラ」の配信は候補にしない。ただし「ストグラVSアルジャン」のような対戦は残す（設計書11.12）
+VERSUS = re.compile(r"VS|vs|ＶＳ|ｖｓ|対抗|対決")
+
+
+def excluded_title(title):
+    return "ストグラ" in title and not ("アルジャン" in title and VERSUS.search(title))
+
+
+rows = [r for r in rows if not excluded_title(r["タイトル"])]
+
 for r in rows:
-    r["_id"] = r["URL"].rsplit("=", 1)[1]
+    r["_id"] = video_id_of(r["URL"])
     r["_start"] = datetime.strptime(r["開始(JST)"], "%Y-%m-%d %H:%M")
     r["_end"] = r["_start"] + timedelta(seconds=seconds(r["長さ"]))
     desc = raw_by_id.get(r["_id"], {}).get("description", "")
-    r["_names"] = names_in(r["タイトル"] + "\n" + desc, exclude=r["メンバー"])
+    r["_names"] = participants_in(r["タイトル"], desc, exclude=r["メンバー"])
 
 streams = [r for r in rows if r["種別"] == "配信"]
 by_date = defaultdict(list)
@@ -138,6 +215,31 @@ def overlaps(a, b):
 def overlapping(r):
     return [s for s in by_date[r["推定配信日"]] if s["メンバー"] != r["メンバー"] and overlaps(r, s)]
 
+
+def unmatched_names(r):
+    """自分の概要欄にあるが、同じ日に自分の名前を挙げている人たち（2人以上）の誰の概要欄・タイトルにも無い名前。
+    別のイベントの告知の出演者などとみなして外す（設計書11.14）。「参加者」の見出しがある概要欄は見比べない。"""
+    me = r["メンバー"]
+    desc = raw_by_id.get(r["_id"], {}).get("description", "")
+    if participant_block(norm(desc)) is not None:
+        return set()
+    peers = [s for s in by_date[r["推定配信日"]] if s["メンバー"] != me and me in s["_names"]]
+    if len({s["メンバー"] for s in peers}) < 2:
+        return set()
+    backed = {s["メンバー"] for s in peers}.union(*(s["_names"] for s in peers))
+    backed |= names_in(r["タイトル"], exclude=me)
+    backed |= {s["メンバー"] for s in overlapping(r) if not s["_names"]}
+    return r["_names"] - backed
+
+
+def drop_unmatched(rs):
+    """見比べは全員分を先に済ませてから外す（外した結果が他の人の見比べに影響しないように）。"""
+    for r, names in [(r, unmatched_names(r)) for r in rs]:
+        r["_unmatched"] = names
+        r["_names"] = r["_names"] - names
+
+
+drop_unmatched(streams)
 
 # 対象: タイトル一致の配信と、それに重なる配信（概要欄だけの一致でも）。旧DB登録済みは除く。
 title_ids = {r["_id"] for r in streams if r["一致箇所"] == "タイトル"}
@@ -161,6 +263,8 @@ for r in list(targets):
             start_s = v.get("actual_start") or v.get("published_at")
             if not start_s or v["id"] in db_ids or v["id"] in seen or v["id"] in extra_ids:
                 continue
+            if excluded_title(v.get("title", "")):
+                continue
             st = datetime.fromisoformat(start_s.replace("Z", "+00:00")).astimezone(JST).replace(tzinfo=None)
             dur = iso_seconds(v.get("duration"))
             if dur and dur < 600:
@@ -173,15 +277,17 @@ for r in list(targets):
                 "推定配信日": event_date(st), "開始(JST)": st.strftime("%Y-%m-%d %H:%M"), "メンバー": name,
                 "一致箇所": "他の人の参加者欄", "種別": "配信",
                 "長さ": "" if not dur else f"{dur // 3600}:{dur % 3600 // 60:02d}:{dur % 60:02d}",
-                "タイトル": v["title"], "URL": "https://www.youtube.com/watch?v=" + v["id"],
+                "タイトル": v["title"], "URL": v.get("url") or "https://www.youtube.com/watch?v=" + v["id"],
+                "サムネイル": v.get("thumbnail", ""),
                 "_id": v["id"], "_start": st, "_end": en if dur else r["_end"],
-                "_names": names_in(v["title"] + "\n" + v.get("description", ""), exclude=name),
+                "_names": participants_in(v["title"], v.get("description", ""), exclude=name),
                 "_no_duration": not dur,
             }
             extra.append(x)
             extra_ids.add(v["id"])
 for x in extra:
     by_date[x["推定配信日"]].append(x)
+drop_unmatched(extra)
 targets += extra
 
 out = []
@@ -221,6 +327,10 @@ for r in sorted(targets, key=lambda r: r["_start"]):
     if dropped:
         participants -= set(dropped)
         reasons.append("同じ時間に別の組で配信していたので外した: " + "、".join(dropped))
+    unmatched = sorted(r["_unmatched"] - participants)
+    if unmatched:
+        dropped = sorted(set(dropped) | set(unmatched))
+        reasons.append("同じ日の他の人の概要欄に無いので外した: " + "、".join(unmatched))
 
     # 同じ区切りに、人数の多い別の組がある（別ゲーム）。旧DBは1区切り1ゲームなので、少ない組は登録しない（設計書5章）
     my_section = section_for(r["推定配信日"], r["_start"])[0]
@@ -279,6 +389,7 @@ for r in sorted(targets, key=lambda r: r["_start"]):
         "旧DBの同枠参加者": db_names,
         "承認": "",
     })
+    o.setdefault("サムネイル", "")  # ツイキャスの候補だけ値がある
     out.append(o)
 
 if not out:

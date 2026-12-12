@@ -78,17 +78,25 @@ window.createCandidateDialog = function (options) {
         link.href = candidate.video_url; link.target = '_blank'; link.rel = 'noopener';
         const img = el('img', 'h-[135px] w-[240px] rounded-lg bg-gray-200 object-cover');
         img.loading = 'lazy'; img.alt = '';
-        img.src = `https://i.ytimg.com/vi/${encodeURIComponent(candidate.video_id)}/mqdefault.jpg`;
         link.appendChild(img);
-        const play = el('button', 'mt-2 rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-50', 'ここで再生');
-        play.type = 'button';
-        play.addEventListener('click', () => {
-            const frame = el('iframe', 'h-[135px] w-[240px] rounded-lg');
-            frame.allow = 'autoplay; encrypted-media'; frame.allowFullscreen = true;
-            frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(candidate.video_id)}?autoplay=1`;
-            thumb.replaceChildren(frame);
-        });
-        thumb.append(link, play);
+        if (candidate.platform === 'twitcasting') {
+            // ツイキャスは埋め込み再生を使わず、ツイキャスで開く（設計書11.10）
+            if (candidate.thumbnail_url) img.src = candidate.thumbnail_url;
+            const open = el('a', 'mt-2 inline-block rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-50', 'ツイキャスで開く');
+            open.href = candidate.video_url; open.target = '_blank'; open.rel = 'noopener';
+            thumb.append(link, el('br'), open);
+        } else {
+            img.src = `https://i.ytimg.com/vi/${encodeURIComponent(candidate.video_id)}/mqdefault.jpg`;
+            const play = el('button', 'mt-2 rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-50', 'ここで再生');
+            play.type = 'button';
+            play.addEventListener('click', () => {
+                const frame = el('iframe', 'h-[135px] w-[240px] rounded-lg');
+                frame.allow = 'autoplay; encrypted-media'; frame.allowFullscreen = true;
+                frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(candidate.video_id)}?autoplay=1`;
+                thumb.replaceChildren(frame);
+            });
+            thumb.append(link, play);
+        }
 
         const info = el('div', 'space-y-2 text-sm');
         const title = el('a', 'block font-bold text-gray-800 underline', candidate.title);

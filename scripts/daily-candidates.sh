@@ -4,6 +4,7 @@
 #   2. Goの収集ツール candidates: 直近7日分の候補CSVを書き出す（APIは呼ばない）
 #   3. propose.py: 推定枠・推定参加者・判定案を付ける（旧DBの登録済み動画ID・区切り・メンバー名を読む）
 #   4. archives:import-candidates: archive_candidates に取り込む（人の判定は消さない）
+#   2'. ツイキャス: 対象メンバーの録画を書き出し、候補CSVと判定案の材料に足す（設計書11.10）
 #   5. 公式チャンネル: 全動画の差分を data-official/raw/ に保存し、公式編集動画の候補に取り込む（設計書11.9）
 # ログは storage/logs/daily-candidates.log に追記する。APIキーはログに出さない。
 
@@ -15,7 +16,8 @@ COLLECTOR="$ROOT/prototype/youtube-collector"
 WORK="$COLLECTOR/daily"
 LOG="$ROOT/storage/logs/daily-candidates.log"
 LOCK="$WORK/.lock"
-DAYS=7
+# 直近何日分を候補にするか。過去分を一度だけ取り直すときは DAYS=800 scripts/daily-candidates.sh のように渡す
+DAYS="${DAYS:-7}"
 # 1回で使ってよいユニット数（合わせて1,000まで）
 BUDGET_MAIN=800
 BUDGET_SUB=150
@@ -70,6 +72,31 @@ unset YOUTUBE_API_KEY
 FROM="$(date -v-"$DAYS"d '+%Y-%m-%d')"
 go run . candidates -from "$FROM" -out "$WORK/candidates.csv" | sed 's/^/  /' || fail "candidates"
 
+# 2'. ツイキャス。トークン切れなどで失敗しても、YouTubeの取り込みは続ける
+RAW_DIRS="data/raw"
+TC_DIR="$WORK/twitcasting"
+rm -rf "$TC_DIR"
+if docker exec arujan-php php artisan archives:export-twitcasting-candidates prototype/youtube-collector/daily/twitcasting --from="$FROM" | sed 's/^/  /'; then
+    RAW_DIRS="data/raw,$TC_DIR/raw"
+    python3 -I - "$WORK/candidates.csv" "$TC_DIR/candidates.csv" <<'PY' || fail "ツイキャスの候補を候補CSVに足せません"
+import csv, sys
+main, extra = sys.argv[1], sys.argv[2]
+rows = list(csv.DictReader(open(main, encoding="utf-8-sig")))
+tc = list(csv.DictReader(open(extra, encoding="utf-8-sig")))
+fields = list(rows[0].keys()) if rows else []
+for k in (tc[0].keys() if tc else []):
+    if k not in fields:
+        fields.append(k)
+with open(main, "w", encoding="utf-8-sig", newline="") as f:
+    w = csv.DictWriter(f, fieldnames=fields, restval="")
+    w.writeheader()
+    w.writerows(rows + tc)
+print(f"  ツイキャスの候補 {len(tc)}件を足しました")
+PY
+else
+    log "ツイキャスは飛ばしました（上のメッセージを参照。トークン切れなら作り直してから docker restart arujan-queue-worker）"
+fi
+
 # 3. 旧DBから判定案に使うものを書き出して、判定案を付ける
 mysql_q() {
     docker exec arujan-mysql sh -c 'mysql --default-character-set=utf8mb4 -N -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" 2>/dev/null -e "$0"' "$1"
@@ -107,6 +134,11 @@ for u in open(sys.argv[1], encoding="utf-8"):
             for k in ("live", "shorts", "embed"):
                 if k in seg and seg.index(k) + 1 < len(seg):
                     vid = seg[seg.index(k) + 1]
+    elif "twitcasting.tv" in h:
+        m = re.search(r"/movie/(\d+)", p.path)
+        if m:
+            ids.add("tc:" + m.group(1))  # ツイキャスの録画（設計書11.10）
+        continue
     if vid and re.fullmatch(r"[A-Za-z0-9_-]{11}", vid):
         ids.add(vid)
 open(sys.argv[2], "w").write("\n".join(sorted(ids)))
@@ -114,7 +146,7 @@ EOF
 
 rm -f "$WORK/candidates-review.csv"
 python3 -I propose.py "$WORK/candidates.csv" "$WORK/db-video-ids.txt" "$WORK/db-sections.tsv" \
-    "$WORK/member-names.txt" data/raw "$WORK/candidates-review.csv" | sed 's/^/  /' || fail "propose.py"
+    "$WORK/member-names.txt" "$RAW_DIRS" "$WORK/candidates-review.csv" | sed 's/^/  /' || fail "propose.py"
 
 # 4. 取り込み（コンテナの中では /var/www がリポジトリ）
 if [ -f "$WORK/candidates-review.csv" ]; then

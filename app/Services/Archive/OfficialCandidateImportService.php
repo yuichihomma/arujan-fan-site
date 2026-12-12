@@ -3,6 +3,7 @@
 namespace App\Services\Archive;
 
 use App\Models\OfficialVideoCandidate;
+use App\Models\Onedayarchive;
 use Carbon\Carbon;
 use RuntimeException;
 
@@ -16,7 +17,7 @@ class OfficialCandidateImportService
     private const SHORT_MAX_SECONDS = 180; // 旧の isShortsVideo() と同じ
 
     /**
-     * @return array{created:int, updated:int, skipped:int}
+     * @return array{created:int, updated:int, skipped:int, auto_approved:int}
      */
     public function import(string $path, ?string $from = null, bool $dryRun = false): array
     {
@@ -28,7 +29,7 @@ class OfficialCandidateImportService
             throw new RuntimeException("収集ツールの保存ファイルの形ではありません: {$path}");
         }
 
-        $result = ['created' => 0, 'updated' => 0, 'skipped' => 0];
+        $result = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'auto_approved' => 0];
 
         foreach ($archive['videos'] as $video) {
             $row = $this->toRow($video);
@@ -45,7 +46,46 @@ class OfficialCandidateImportService
             }
         }
 
+        if (!$dryRun) {
+            $result['auto_approved'] = self::approveAlreadyFilled();
+        }
+
         return $result;
+    }
+
+    /**
+     * 公式編集動画の欄にすでに同じ動画が入っている日の未判定の候補を、承認にする（設計書11.9）。
+     * 欄に別の動画が入っている日の候補は未判定のまま残す。$date を渡すとその日だけ見る。
+     *
+     * @return int 承認にした件数
+     */
+    public static function approveAlreadyFilled(?string $date = null): int
+    {
+        $query = OfficialVideoCandidate::where('status', OfficialVideoCandidate::STATUS_PENDING);
+        if ($date !== null) {
+            $query->whereDate('candidate_date', $date);
+        }
+        $candidates = $query->get();
+        if ($candidates->isEmpty()) {
+            return 0;
+        }
+
+        $urlsByDate = Onedayarchive::whereIn('event_date', $candidates->map(fn ($c) => $c->candidate_date->toDateString())->unique()->all())
+            ->pluck('official_edited_video_url', 'event_date')
+            ->mapWithKeys(fn ($url, $eventDate) => [Carbon::parse($eventDate)->toDateString() => (string) $url]);
+
+        $approved = 0;
+        foreach ($candidates as $candidate) {
+            $url = $urlsByDate->get($candidate->candidate_date->toDateString(), '');
+            if ($url !== '' && str_contains($url, $candidate->video_id)) {
+                $candidate->status = OfficialVideoCandidate::STATUS_APPROVED;
+                $candidate->decided_at = now();
+                $candidate->save();
+                $approved++;
+            }
+        }
+
+        return $approved;
     }
 
     /** 候補にしない動画（詳細が無い・非公開/削除済み・ショート）は null。 */

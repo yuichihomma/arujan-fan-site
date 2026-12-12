@@ -120,7 +120,7 @@
     @forelse($sections as $section)
         @php
             $needsReviewCount = $section->members->filter(fn ($m) => (bool) ($m->pivot->needs_review ?? false))->count();
-            $missingUrlCount = $section->members->filter(fn ($m) => empty($m->pivot->video_url))->count();
+            $missingUrlCount = $section->members->filter(fn ($m) => empty($m->pivot->video_url) && !$m->pivot->no_stream && !$m->pivot->url_expired && !$m->pivot->members_only)->count();
         @endphp
 
         <div id="special-section-{{ $section->id }}" class="mb-6 overflow-hidden rounded-2xl border border-gray-300 scroll-mt-6">
@@ -197,6 +197,8 @@
                         @foreach($section->members as $member)
                             @php
                                 $needsReview = (bool) ($member->pivot->needs_review ?? false);
+                                // 「配信なし」「URL有効期限切れ」「メンバー限定」の印（設計書11.13）
+                                $mark = $member->pivot->no_stream ? 'no_stream' : ($member->pivot->url_expired ? 'url_expired' : ($member->pivot->members_only ? 'members_only' : ''));
                             @endphp
 
                             <div class="grid grid-cols-[160px_1fr] items-start gap-4 p-5">
@@ -217,9 +219,21 @@
                                         id="special-video-url-{{ $section->id }}-{{ $member->id }}"
                                         name="members[{{ $member->id }}][video_url]"
                                         value="{{ old("members.{$member->id}.video_url", $member->pivot->video_url) }}"
-                                        class="w-full rounded-lg border {{ $needsReview ? 'border-red-400' : 'border-gray-300' }} px-3 py-2"
-                                        placeholder="{{ $member->name }} の動画URL"
+                                        class="w-full rounded-lg border {{ $mark ? 'border-gray-200 bg-gray-100 text-gray-400' : ($needsReview ? 'border-red-400' : 'border-gray-300') }} px-3 py-2"
+                                        placeholder="{{ $mark ? $specialMarkLabels[$mark]['placeholder'] : $member->name . ' の動画URL' }}"
+                                        data-default-placeholder="{{ $member->name }} の動画URL"
+                                        @disabled($mark)
                                     >
+
+                                    <div class="special-marks mt-1 flex flex-col gap-0.5" data-url-input="special-video-url-{{ $section->id }}-{{ $member->id }}">
+                                        @foreach($specialMarkLabels as $key => $label)
+                                            <label class="flex items-center gap-1 text-xs text-gray-600">
+                                                <input type="checkbox" class="special-mark" name="members[{{ $member->id }}][{{ $key }}]" value="1"
+                                                       data-mark="{{ $key }}" data-placeholder="{{ $label['placeholder'] }}" @checked($mark === $key)>
+                                                {{ $label['text'] }}
+                                            </label>
+                                        @endforeach
+                                    </div>
 
                                     <button type="button"
                                             id="special-extract-btn-{{ $section->id }}-{{ $member->id }}"
@@ -368,6 +382,31 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
 
+    // 「配信なし」「URL有効期限切れ」「メンバー限定のためURLなし」（設計書11.13。日別編集画面と同じ文言・動き）
+    const SPECIAL_MARK_LABELS = @json($specialMarkLabels);
+
+    document.addEventListener('change', function (e) {
+        const box = e.target.closest('.special-mark');
+        if (!box) return;
+        const marks = box.closest('.special-marks');
+        if (box.checked) {
+            marks.querySelectorAll('.special-mark').forEach(other => { if (other !== box) other.checked = false; });
+        }
+        const input = document.getElementById(marks.dataset.urlInput);
+        if (!input) return;
+        const marked = box.checked;
+        if (marked) input.value = '';
+        input.disabled = marked;
+        input.placeholder = marked ? box.dataset.placeholder : input.dataset.defaultPlaceholder;
+        input.classList.toggle('bg-gray-100', marked);
+        input.classList.toggle('text-gray-400', marked);
+        input.classList.toggle('border-gray-200', marked);
+        input.classList.toggle('border-gray-300', !marked);
+        input.classList.remove('border-red-400');
+        input.parentElement.querySelectorAll('.extract-special-btn, .extract-new-special-btn')
+            .forEach(button => button.classList.toggle('hidden', marked || input.value.trim() === ''));
+    });
+
     function setupMemberSelector(config) {
         const searchInput = document.getElementById(config.searchId);
         const suggestionsBox = document.getElementById(config.suggestionsId);
@@ -437,12 +476,24 @@ document.addEventListener('DOMContentLoaded', function () {
                     </label>
                     <input
                         type="text"
+                        id="${config.urlInputsId}-${member.id}"
                         name="${config.inputName}[${member.id}][video_url]"
-                        value="${member.video_url ?? ''}"
-                        class="w-full rounded-lg border border-gray-300 px-3 py-2"
-                        placeholder="${member.name} の動画URL"
+                        value="${member.mark ? '' : (member.video_url ?? '')}"
+                        class="w-full rounded-lg border px-3 py-2 ${member.mark ? 'border-gray-200 bg-gray-100 text-gray-400' : 'border-gray-300'}"
+                        placeholder="${member.mark ? SPECIAL_MARK_LABELS[member.mark].placeholder : member.name + ' の動画URL'}"
+                        data-default-placeholder="${member.name} の動画URL"
                         data-id="${member.id}"
+                        ${member.mark ? 'disabled' : ''}
                     >
+                    <div class="special-marks mt-1 flex flex-col gap-0.5" data-url-input="${config.urlInputsId}-${member.id}">
+                        ${Object.entries(SPECIAL_MARK_LABELS).map(([key, label]) => `
+                            <label class="flex items-center gap-1 text-xs text-gray-600">
+                                <input type="checkbox" class="special-mark" name="${config.inputName}[${member.id}][${key}]" value="1"
+                                       data-mark="${key}" data-placeholder="${label.placeholder}" data-id="${member.id}" ${member.mark === key ? 'checked' : ''}>
+                                ${label.text}
+                            </label>
+                        `).join('')}
+                    </div>
                     ${config.extractFromVideoUrl ? `
                         <button type="button"
                                 class="extract-new-special-btn mt-1 block text-xs font-medium text-indigo-600 hover:underline ${member.video_url ? '' : 'hidden'}"
@@ -508,6 +559,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
             delete selectedMembers[button.dataset.id];
             renderSelectedMembers();
+        });
+
+        // 印（設計書11.13）を選んだら状態にも残す。画面の見た目は下の共通の処理で変える
+        urlInputsBox.addEventListener('change', function (e) {
+            const box = e.target.closest('.special-mark');
+            if (!box) return;
+            const member = selectedMembers[box.dataset.id];
+            if (!member) return;
+            member.mark = box.checked ? box.dataset.mark : '';
+            if (member.mark) member.video_url = '';
         });
 
         // メンバーの追加・削除でrenderSelectedMembers()が再描画されても、既に入力済みの

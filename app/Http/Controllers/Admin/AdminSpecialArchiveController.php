@@ -48,7 +48,14 @@ class AdminSpecialArchiveController extends Controller
             ->groupBy(fn (ArchiveCandidate $candidate) => $candidate->event_date->format('Y-m-d'))
             ->map(fn ($list) => ['active' => $list->count(), 'pending' => $list->where('status', ArchiveCandidate::STATUS_PENDING)->count()]);
 
-        return view('admin.archives.special', compact('sections', 'members', 'games', 'allMembersForJs', 'registeredGameNamesForJs', 'candidateCounts'));
+        // 参加者の印（設計書11.13）。文言は日別編集画面と同じ
+        $specialMarkLabels = [
+            'no_stream' => ['text' => '配信なしで参加（URL未登録ではなく確認済み）', 'placeholder' => '配信なし'],
+            'url_expired' => ['text' => '配信はしたがURL有効期限切れでアーカイブなし（Twitch等）', 'placeholder' => 'URL有効期限切れ'],
+            'members_only' => ['text' => '配信したがメンバー限定のためURLなし（確認済み）', 'placeholder' => 'メンバー限定のためURLなし'],
+        ];
+
+        return view('admin.archives.special', compact('sections', 'members', 'games', 'allMembersForJs', 'registeredGameNamesForJs', 'candidateCounts', 'specialMarkLabels'));
     }
 
     /**
@@ -72,6 +79,9 @@ class AdminSpecialArchiveController extends Controller
             'members' => ['nullable', 'array'],
             'members.*.selected' => ['nullable'],
             'members.*.video_url' => ['nullable', 'string', 'max:2048'],
+            'members.*.no_stream' => ['nullable'],
+            'members.*.url_expired' => ['nullable'],
+            'members.*.members_only' => ['nullable'],
             'approved_candidates' => ['nullable', 'array'],
             'approved_candidates.*' => ['integer'],
         ]);
@@ -107,7 +117,8 @@ class AdminSpecialArchiveController extends Controller
             ->filter(fn (array $data) => !empty($data['selected']))
             ->keys();
 
-        if ($selectedIds->isEmpty()) {
+        // 登録済みの特別回に、登録済みの人の候補だけを入れて保存するとき（URLを入れるだけ）は、足す人がいなくてもよい（設計書11.5）
+        if ($selectedIds->isEmpty() && !($existingSpecialSection && !empty($validated['approved_candidates']))) {
             throw ValidationException::withMessages([
                 'members' => '参加メンバーを選択してください。',
             ]);
@@ -144,11 +155,7 @@ class AdminSpecialArchiveController extends Controller
         $memberData = collect($validated['members'] ?? [])
             ->filter(fn (array $data) => !empty($data['selected']))
             ->mapWithKeys(fn (array $data, $memberId) => [
-                $memberId => [
-                    'video_url' => $data['video_url'] ?? null,
-                    'needs_review' => false,
-                    'review_reason' => null,
-                ],
+                $memberId => self::memberPivot($data),
             ])
             ->all();
 
@@ -160,6 +167,12 @@ class AdminSpecialArchiveController extends Controller
             ArchiveCandidate::whereIn('id', $validated['approved_candidates'])
                 ->where('event_date', $date)
                 ->update(['status' => ArchiveCandidate::STATUS_APPROVED, 'decided_at' => now()]);
+
+            // 本人がすでにURLなしで入っていた（「参加者を追加」では足されない）ときも、URLを入れる
+            ArchiveCandidate::whereIn('id', $validated['approved_candidates'])
+                ->where('event_date', $date)
+                ->get()
+                ->each(fn (ArchiveCandidate $candidate) => $candidate->fillEmptyUrlIn($section));
         }
 
         return redirect()
@@ -178,6 +191,9 @@ class AdminSpecialArchiveController extends Controller
             'tournament_name' => ['nullable', 'string', 'max:255'],
             'members' => ['nullable', 'array'],
             'members.*.video_url' => ['nullable', 'string', 'max:2048'],
+            'members.*.no_stream' => ['nullable'],
+            'members.*.url_expired' => ['nullable'],
+            'members.*.members_only' => ['nullable'],
         ]);
 
         if (!Game::isSelectableName($validated['game_genre'] ?? '', $section->game_genre)) {
@@ -192,16 +208,34 @@ class AdminSpecialArchiveController extends Controller
         ]);
 
         foreach ($validated['members'] ?? [] as $memberId => $data) {
-            $section->members()->updateExistingPivot($memberId, [
-                'video_url' => $data['video_url'] ?? null,
-                'needs_review' => false,
-                'review_reason' => null,
-            ]);
+            $section->members()->updateExistingPivot($memberId, self::memberPivot($data));
         }
 
         return redirect()
             ->route('admin.archives.special.index')
             ->with('success', '特別回を更新しました。');
+    }
+
+    /**
+     * 参加者1人分の保存内容。「配信なし」「URL有効期限切れ」「メンバー限定のためURLなし」は
+     * 日別編集画面と同じく1つだけ立て、立てたらURLは空にする（設計書11.13）。
+     */
+    private static function memberPivot(array $data): array
+    {
+        $noStream = !empty($data['no_stream']);
+        $urlExpired = !$noStream && !empty($data['url_expired']);
+        $membersOnly = !$noStream && !$urlExpired && !empty($data['members_only']);
+        $url = trim((string) ($data['video_url'] ?? ''));
+
+        return [
+            'video_url' => ($noStream || $urlExpired || $membersOnly || $url === '') ? null : $url,
+            'no_stream' => $noStream,
+            'url_expired' => $urlExpired,
+            'members_only' => $membersOnly,
+            // 管理画面から保存した時点で確認済みとみなす
+            'needs_review' => false,
+            'review_reason' => null,
+        ];
     }
 
     /**
@@ -301,7 +335,7 @@ class AdminSpecialArchiveController extends Controller
         $stillMissing = 0;
 
         foreach ($section->members as $member) {
-            if (!empty($member->pivot->video_url)) {
+            if (!empty($member->pivot->video_url) || $member->pivot->no_stream || $member->pivot->url_expired || $member->pivot->members_only) {
                 continue;
             }
 

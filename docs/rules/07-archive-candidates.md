@@ -22,13 +22,31 @@
 
 - launchd（`scripts/launchd/local.arujan.daily-candidates.plist`、`~/Library/LaunchAgents/` に置いて登録）で毎日12:00に動く。Macが寝ていたら、起きたときに1回動く。
 - 同時に2つ動かない（`prototype/youtube-collector/daily/.lock`）。Docker の `arujan-mysql`・`arujan-php` が動いていなければ何もせずに失敗をログに残す。
-- 1. Goの `fetch` を `channels.json`（上限800ユニット）と `channels-sub.json`（上限150ユニット）で回す（`scripts/daily-candidates.sh:48`）。`-since 2022-12-01 -detail-keyword アルジャン`。`search.list` は使わない。
-- 1'. 公式チャンネル（`.env` の `YOUTUBE_CHANNEL_ID`）は `channels-official.json` を作って、別のフォルダ `data-official/` に `fetch` する（上限50ユニット、`:58`）。メンバーの候補に混ざらないよう別にし、全動画が対象なので `-detail-keyword` は付けない。
-- 2. Goの `candidates` で、今日から7日前（`DAYS`、`:18`）以降の候補だけ書き出す（`:70`）。
-- 3. 旧DBから登録済み動画ID・区切りごとの参加者・メンバー名を書き出し（`:74` 以降）、`prototype/youtube-collector/propose.py` で判定案を付ける（`:116`）。旧DBにURLがある動画は候補にしない。
-- 4. `archives:import-candidates` で取り込む（`:121`）。候補が0件なら取り込まない。
-- 5. `archives:import-official-candidates --from=<7日前>` で公式編集動画の候補を取り込む（`:129`。下の「公式編集動画の候補」）。
+- 1. Goの `fetch` を `channels.json`（上限800ユニット）と `channels-sub.json`（上限150ユニット）で回す（`scripts/daily-candidates.sh:50`）。`-since 2022-12-01 -detail-keyword アルジャン`。`search.list` は使わない。
+- 1'. 公式チャンネル（`.env` の `YOUTUBE_CHANNEL_ID`）は `channels-official.json` を作って、別のフォルダ `data-official/` に `fetch` する（上限50ユニット、`:60`）。メンバーの候補に混ざらないよう別にし、全動画が対象なので `-detail-keyword` は付けない。
+- 2. Goの `candidates` で、今日から `DAYS` 日前（既定7日、環境変数で変えられる。`:20`）以降の候補だけ書き出す（`:72`）。過去分を一度だけ取り直すときは `DAYS=800 scripts/daily-candidates.sh`。
+- 2'. ツイキャス（設計書11.10、`:76` 以降）: `archives:export-twitcasting-candidates` で、ツイキャスのURL（`members.other_url`）を持つメンバーの録画を `daily/twitcasting/` に書き出す。「アルジャン」を含む録画を候補CSVに足し、全部の録画を判定案の材料（保存フォルダ）として `propose.py` に渡す。失敗（トークン切れなど）したときはツイキャスだけ飛ばして続ける。
+- 3. 旧DBから登録済み動画ID（ツイキャスは `tc:<録画ID>`）・区切りごとの参加者・メンバー名を書き出し（`:101` 以降）、`prototype/youtube-collector/propose.py` で判定案を付ける（`:148`）。旧DBにURLがある動画は候補にしない。
+  - タイトルに「ストグラ」がある配信・動画は候補にしない（設計書11.12、`propose.py:192` `excluded_title()`）。ただし、タイトルに「アルジャン」と対戦の語（`VS`・`vs`・`ＶＳ`・`ｖｓ`・`対抗`・`対決`）の両方があれば残す。読み込んだ直後（`:196`）と、他の人の参加者欄から足すとき（`:266`）の両方でかける。重なり判定の材料からも外れる。
+- 4. `archives:import-candidates` で取り込む（`:153`）。候補が0件なら取り込まない。
+- 5. `archives:import-official-candidates --from=<DAYS日前>` で公式編集動画の候補を取り込む（`:161`。下の「公式編集動画の候補」）。
 - 作業ファイルは `prototype/youtube-collector/daily/`（git管理外）。ログは `storage/logs/daily-candidates.log`（APIキーは出さない）。
+
+## ツイキャスの候補（設計書11.10）
+
+- 書き出し: `archives:export-twitcasting-candidates <dir> [--from=YYYY-MM-DD]`（`routes/console.php:650`、本体 `app/Services/Archive/TwitcastingCandidateExportService.php`）。中身は旧の `TwitcastingArchiveFetcher::fetchCandidates()`（`requireArujanTag: false`）。
+  - `<dir>/raw/tc-<メンバーID>.json`: Goの保存ファイルと同じ形。動画IDは `tc:<録画ID>`。タイトルも `description` に含める（タイトルに参加者の名前を並べる人がいるため）。
+  - `<dir>/candidates.csv`: タイトルか（定型文を除いた）サブタイトル・最後のコメントに「アルジャン」がある録画だけ。Goの候補CSVの列＋「サムネイル」。開始が朝8時前なら前日のイベント。
+  - トークンが無効なら「ツイキャスのトークンが無効です」と出して終了コード2。
+- `propose.py` の推定参加者の名前の読み方（設計書11.14）: `participants_in()`（`propose.py:181`）。
+  - 概要欄に「参加者」を含む短い行（25文字以下。例:「【参加者】」「参加者一覧（敬称略）」）があれば、その下の名前の並び（すぐ下の空行は飛ばし、次の空行か区切り線まで）だけを読む（`participant_block()`、`:136`）。見出しが無ければ概要欄全体を読む。タイトルはいつも読む。
+  - 行頭が「主催」「運営」の行は読まない（`STAFF_LINE`）。
+  - 比べる前に全角・半角をそろえ（NFKC）、行末の「。」を外す（`norm()`、`:123`）。字の違う書き方は `ALIASES`（`:114`。今は ひょう太朗→ひょう太郎 だけ）でメンバー表の名前に直す。
+  - 2文字以下の名前は、行か、「/」「、」などで区切った1つがその名前だけのときに限る（`names_in()`、`:156`）。
+  - 「参加者」の見出しが無い概要欄は、同じ日に自分の名前を挙げている人（2人以上いるとき）の概要欄・タイトルと見比べ、誰の所にも無い名前を外す（`unmatched_names()`、`propose.py:219`）。見比べた相手本人・自分のタイトルにある名前・同じ時間に配信していて参加者欄の無い人は残す。外した人は「外した参加者」列に入り、ポップアップに取り消し線つきで出る。
+- `propose.py`: 保存フォルダをカンマ区切りで複数受け取る。動画IDは `video_id_of()`（ツイキャスは `tc:`）。他の人の参加者欄から足す候補のURLは、保存ファイルの `url` があればそれを使う。「サムネイル」列はツイキャスの候補だけ値がある。
+- 取り込み: `CandidateImportService::videoIdFromUrl()`（`app/Services/Archive/CandidateImportService.php:127`）でツイキャスのURLを `tc:<録画ID>` にする。「サムネイル」列を `archive_candidates.thumbnail_url` に入れる（無い列は空）。
+- ポップアップ: `CandidatePresenter` が `platform`（`twitcasting`/`youtube`）と `thumbnail_url` を渡す。ツイキャスの候補は保存したサムネイルを出し、「ここで再生」の代わりに「ツイキャスで開く」リンクを出す（`resources/views/admin/archives/partials/candidate-dialog.blade.php:82`）。
 
 ## ポップアップ（共通の部品）
 
@@ -62,13 +80,15 @@
 ## 公式編集動画の候補（`official_video_candidates`、設計書11.9）
 
 - 置き場: `official_video_candidates`（`database/migrations/2026_12_08_000000_create_official_video_candidates_table.php`、モデル `app/Models/OfficialVideoCandidate.php`）。メンバーの候補（`archive_candidates`）とは別。
-- 取り込み: `archives:import-official-candidates <保存ファイル> [--from=YYYY-MM-DD] [--dry-run]`（`routes/console.php:650`、本体 `app/Services/Archive/OfficialCandidateImportService.php`）。YouTube APIは呼ばない。
+- 取り込み: `archives:import-official-candidates <保存ファイル> [--from=YYYY-MM-DD] [--dry-run]`（`routes/console.php:676`、本体 `app/Services/Archive/OfficialCandidateImportService.php`）。YouTube APIは呼ばない。
   - 候補にしない: 詳細が無い・非公開/削除済み・ショート（3分以下か、タイトル/概要欄に `#shorts`、タイトルに `youtube shorts`。旧の `isShortsVideo()` と同じ。`OfficialCandidateImportService::isShort()`）。
   - 候補の日付は、投稿日時を日本時間にした日（`candidate_date`）。
   - `actual_start` がある動画は `is_live`（生配信・プレミア公開。YouTubeのデータでは区別できない）。除かずに印を付ける。
   - 同じ動画は中身を上書きするが、`status`・`decided_at` は `fillable` に入れていないので人の判定は消えない。
+  - 取り込みの最後に `OfficialCandidateImportService::approveAlreadyFilled()`（`OfficialCandidateImportService.php:62`）を呼ぶ。公式編集動画の欄にすでに同じ動画IDが入っている日の**未判定**の候補を承認にする。欄に別の動画が入っている日・却下済みの候補はそのまま。`--dry-run` では呼ばない。
 - 日別編集画面: 「公式編集動画」の見出しの横に「公式の候補 ○件（未判定 ○）」ボタン（却下を除いて0件なら出さない）。ポップアップ（`resources/views/admin/archives/partials/official-candidate-dialog.blade.php`）でサムネイル・投稿日時・長さ・印（生配信・プレミア／今入っている／保存待ち）を出す。
-  - 「これにする」でタイトル・URLの欄と `approved_official_candidate` に入れる。保存したとき、欄のURLにその動画IDが入っていれば承認にする（`AdminArchiveController.php:299`）。別のURLに書き換えて保存したら承認しない。
+  - 「これにする」でタイトル・URLの欄と `approved_official_candidate` に入れる。
+  - 保存したとき、その日の未判定の候補のうち、欄のURLに動画IDが入っているものを承認にする（`AdminArchiveController.php:312` → `approveAlreadyFilled($date)`）。ポップアップで選んだかどうかは見ない（手でURLを貼っても承認になる）。別のURLに書き換えて保存したら承認しない。
   - 「却下」「未判定に戻す」は `POST /admin/archives/official-candidates/{candidate}/status`（`OfficialCandidateController::updateStatus()`）。承認はここからは付けられない。
 - 過去分の一覧: `GET /admin/archives/official-candidates`（メニュー「公式編集動画の候補」、`OfficialCandidateController::index()`）。公式編集動画の欄が空で、未判定の候補がある日を新しい順に出す。
   - その日の候補（却下を除く）が、生配信・プレミアでない1本だけの日にだけチェック欄を出す。それ以外は日付から日別編集画面で選ぶ。

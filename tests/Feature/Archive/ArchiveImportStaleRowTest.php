@@ -46,6 +46,23 @@ class ArchiveImportStaleRowTest extends TestCase
         return $this->section->members()->where('members.id', $this->members[$name]->id)->first()?->pivot->video_url;
     }
 
+    public function test_review_offers_ways_back_when_nothing_was_found(): void
+    {
+        $this->app->instance(GoogleSheetsStagingService::class, new FakeStaging([]));
+        $put = fn (array $extra) => \Illuminate\Support\Facades\Cache::put(\App\Jobs\FetchArchiveImportCandidatesJob::cacheKey('t'),
+            $extra + ['status' => 'done', 'staged' => 0, 'fetched' => 0, 'errors' => [], 'message' => 'ok', 'section_id' => $this->section->id, 'date' => '2026-12-06'], 60);
+        $review = fn () => $this->get(route('admin.archive-import.review', ['fetch_token' => 't']))->assertOk();
+
+        $put([]);
+        $html = $review()->assertSee('新しい動画は見つかりませんでした')->getContent();
+        // 上の見出しの横と、0件の表示の下の2か所
+        $this->assertSame(2, substr_count($html, route('admin.archive-import.index', ['restore' => 1])));
+        $this->assertSame(2, substr_count($html, '12月6日の編集画面へ'));
+
+        $put(['errors' => [['member' => 'A', 'platform' => 'youtube', 'message' => 'quota']]]);
+        $review()->assertSee('動画を取得できませんでした')->assertSee('quota')->assertDontSee('新しい動画は見つかりませんでした');
+    }
+
     public function test_stale_row_number_saves_the_row_with_the_same_url(): void
     {
         // 画面ではBが3行目、Cが4行目。先にBを保存すると、Cが3行目に繰り上がる。

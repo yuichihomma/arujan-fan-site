@@ -29,6 +29,9 @@ class CandidatePresenter
             'id' => $candidate->id,
             'video_id' => $candidate->video_id,
             'video_url' => $candidate->video_url,
+            // ツイキャスの候補（設計書11.10）は、サムネイルをYouTubeの動画IDから作れないので保存した値を使う
+            'platform' => str_starts_with($candidate->video_id, 'tc:') ? 'twitcasting' : 'youtube',
+            'thumbnail_url' => $candidate->thumbnail_url,
             'title' => $candidate->title,
             'member' => ['id' => $candidate->member_id, 'name' => $candidate->member?->name ?? ''],
             'started_at' => $candidate->started_at?->format('H:i'),

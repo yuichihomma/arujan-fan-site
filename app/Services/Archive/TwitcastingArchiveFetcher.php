@@ -90,6 +90,7 @@ class TwitcastingArchiveFetcher implements PlatformArchiveFetcher, SingleVideoLo
                     'duration_seconds' => $movie['duration'] ?? null,
                     'is_live_archive' => true,
                     'date' => $publishedAt->toDateString(),
+                    'thumbnail' => $movie['large_thumbnail'] ?? null,
                 ]);
             }
 

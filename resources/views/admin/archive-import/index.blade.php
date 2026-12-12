@@ -234,6 +234,51 @@ document.addEventListener('DOMContentLoaded', function () {
         `).join('');
     }
 
+    // 直前の取得の条件（設計書11.15）。確認画面の「取得画面へ戻る」（?restore=1）で開いたときだけ入れ直す。
+    // タブを閉じると消える
+    const LAST_FETCH_KEY = 'archiveImportLastFetch';
+
+    function rememberFetch(form) {
+        const data = new FormData(form);
+        try {
+            sessionStorage.setItem(LAST_FETCH_KEY, JSON.stringify({
+                sectionId: data.get('section_id'),
+                date: data.get('date'),
+                memberIds: data.getAll('member_ids[]'),
+                game: data.get('game') || '',
+            }));
+        } catch (e) {
+            // 覚えられなくても取得は続ける
+        }
+    }
+
+    function restoreFetch() {
+        let last = null;
+        try {
+            last = JSON.parse(sessionStorage.getItem(LAST_FETCH_KEY));
+        } catch (e) {
+            // 読めなければ空のまま開く
+        }
+        if (!last) return;
+
+        const field = last.sectionId ? sectionSelect : document.querySelector('.archive-import-fetch-form input[name="date"]');
+        if (!field) return;
+
+        field.value = last.sectionId || last.date || '';
+        field.form.querySelector('select[name="game"]').value = last.game;
+
+        if (!last.sectionId) {
+            allMembers.filter(member => last.memberIds.includes(String(member.id)))
+                .forEach(member => { selectedMembers[member.id] = { id: String(member.id), name: member.name }; });
+            renderSelectedMembers();
+        }
+        field.scrollIntoView({ block: 'center' });
+    }
+
+    if (params.get('restore')) {
+        restoreFetch();
+    }
+
     searchInput.addEventListener('input', function () {
         renderSuggestions(this.value);
     });
@@ -322,6 +367,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const button = form.querySelector('button[type="submit"]');
             const originalText = button.textContent;
 
+            rememberFetch(form);
             button.disabled = true;
             button.textContent = '取得を開始しています...';
 

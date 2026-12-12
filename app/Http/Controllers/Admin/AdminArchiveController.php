@@ -10,6 +10,7 @@ use App\Services\Archive\CandidatePresenter;
 use App\Models\ArchiveSectionAbsentMember;
 use App\Models\Onedayarchive;
 use App\Models\OfficialVideoCandidate;
+use App\Services\Archive\OfficialCandidateImportService;
 use App\Models\ArchiveSection;
 use App\Models\Member;
 use App\Models\Game;
@@ -306,16 +307,9 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
                 ->update(['status' => ArchiveCandidate::STATUS_APPROVED, 'decided_at' => now()]);
         }
 
-        // 公式の候補は、保存した欄にその動画が入っているときだけ承認にする
-        if (!empty($validated['approved_official_candidate'])) {
-            $official = OfficialVideoCandidate::whereKey($validated['approved_official_candidate'])
-                ->whereDate('candidate_date', $date)->first();
-            if ($official && str_contains((string) $archive->official_edited_video_url, $official->video_id)) {
-                $official->status = OfficialVideoCandidate::STATUS_APPROVED;
-                $official->decided_at = now();
-                $official->save();
-            }
-        }
+        // 公式の候補は、保存した欄にその動画が入っているときだけ承認にする。
+        // ポップアップで選んだかどうかに関係なく、欄と同じ動画の候補はまとめて承認にする（設計書11.9）
+        OfficialCandidateImportService::approveAlreadyFilled($date);
 
         return redirect()
             ->route('admin.archives.edit', ['date' => $date])

@@ -188,6 +188,39 @@ class ArchiveCandidateTest extends TestCase
             ->assertDontSee('この日の候補 1件（未判定', false);
     }
 
+    public function test_approving_fills_url_of_member_already_in_special_without_url(): void
+    {
+        $this->importSample();
+        $candidate = ArchiveCandidate::where('video_id', '724VyGCdBJ8')->first();
+        // 本人（りょもう）と、メインメンバー2人
+        $ids = Member::whereIn('name', ['ポン酢野郎', 'ハッチャン'])->pluck('id')->push($candidate->member_id);
+
+        // 先に本人を含めてURLなしで登録しておく（推定参加者として入った形）
+        $this->post(route('admin.archives.special.store'), [
+            'event_date' => self::DATE,
+            'members' => $ids->mapWithKeys(fn ($id) => [$id => ['selected' => '1', 'video_url' => '']])->all(),
+        ])->assertSessionHasNoErrors();
+        $section = \App\Models\ArchiveSection::where('section_type', 'special')->first();
+        $other = $ids->first();
+        $section->members()->updateExistingPivot($other, ['url_expired' => true]);
+
+        // 「参加者を追加」から、本人の候補だけを入れて保存する（本人は登録済みなので足されない）
+        $this->post(route('admin.archives.special.store'), [
+            'event_date' => self::DATE,
+            'members' => [],
+            'approved_candidates' => [$candidate->id],
+        ]);
+
+        $pivots = $section->fresh()->members->keyBy('id')->map->pivot;
+        $this->assertSame(ArchiveCandidate::STATUS_APPROVED, $candidate->fresh()->status);
+        $this->assertSame($candidate->video_url, $pivots[$candidate->member_id]->video_url);
+
+        // 入力済みのURLは上書きしない
+        $section->members()->updateExistingPivot($candidate->member_id, ['video_url' => 'https://www.youtube.com/watch?v=keepkeepkee']);
+        $candidate->fillEmptyUrlIn($section->fresh());
+        $this->assertSame('https://www.youtube.com/watch?v=keepkeepkee', $section->fresh()->members->firstWhere('id', $candidate->member_id)->pivot->video_url);
+    }
+
     public function test_registering_a_special_that_fails_does_not_approve(): void
     {
         $this->importSample();

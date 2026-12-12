@@ -95,6 +95,8 @@ class CandidateImportService
                     'duration' => $get('長さ') ?: null,
                     'title' => mb_substr($get('タイトル'), 0, 512),
                     'video_url' => $get('URL'),
+                    // 「サムネイル」列はツイキャスの候補だけ（設計書11.10）。古いCSVには無い
+                    'thumbnail_url' => isset($col['サムネイル']) ? ($get('サムネイル') ?: null) : null,
                     'matched_in' => $get('一致箇所') ?: null,
                     'proposal' => $get('判定案') ?: null,
                     'flags' => $get('要確認の理由') ?: null,
@@ -119,7 +121,24 @@ class CandidateImportService
         }
     }
 
+    /**
+     * YouTubeは動画ID、ツイキャスは「tc:」を付けた録画ID（設計書11.10。YouTubeのIDと重ならないように）。
+     */
+    public static function videoIdFromUrl(string $url): ?string
+    {
+        if (preg_match('#twitcasting\.tv/[^/]+/movie/(\d+)#', $url, $m)) {
+            return 'tc:' . $m[1];
+        }
+
+        return self::youtubeVideoId($url);
+    }
+
     private function videoId(string $url): ?string
+    {
+        return self::videoIdFromUrl($url);
+    }
+
+    private static function youtubeVideoId(string $url): ?string
     {
         $query = parse_url($url, PHP_URL_QUERY);
         if (!is_string($query)) {

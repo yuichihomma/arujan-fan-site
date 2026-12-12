@@ -30,6 +30,7 @@ class ArchiveCandidate extends Model
         'duration',
         'title',
         'video_url',
+        'thumbnail_url',
         'matched_in',
         'proposal',
         'flags',
@@ -52,5 +53,31 @@ class ArchiveCandidate extends Model
     public function member()
     {
         return $this->belongsTo(Member::class);
+    }
+
+    /**
+     * 承認した候補の本人が、その区切りにURLなしで入っていれば、候補のURLを入れる（設計書11.5）。
+     * 入力済みのURLと、「配信なし」などの印（設計書11.13）がある人は変えない。
+     *
+     * @return bool URLを入れたら true
+     */
+    public function fillEmptyUrlIn(ArchiveSection $section): bool
+    {
+        $member = $section->members()->where('members.id', $this->member_id)->first();
+        if (!$member || !$this->video_url) {
+            return false;
+        }
+        $pivot = $member->pivot;
+        if (trim((string) $pivot->video_url) !== '' || $pivot->no_stream || $pivot->url_expired || $pivot->members_only) {
+            return false;
+        }
+
+        $section->members()->updateExistingPivot($member->id, [
+            'video_url' => $this->video_url,
+            'needs_review' => false,
+            'review_reason' => null,
+        ]);
+
+        return true;
     }
 }

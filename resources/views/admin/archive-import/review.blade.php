@@ -1,15 +1,31 @@
 @extends('layouts.admin')
 
 @section('content')
+    @php
+        // 直前の取得の条件が入った取得画面と、取得した日の編集画面へ戻るリンク（設計書11.15）
+        $backLinks = [['url' => route('admin.archive-import.index', ['restore' => 1]), 'label' => '取得画面へ戻る']];
+        if (!empty($fetchResult['date'])) {
+            $fetchedDate = \Carbon\Carbon::parse($fetchResult['date']);
+            $backLinks[] = [
+                'url' => route('admin.archives.edit', ['date' => $fetchedDate->toDateString()]),
+                'label' => $fetchedDate->format('n月j日') . 'の編集画面へ',
+            ];
+        }
+        // 対象者全員が登録済みのとき（message が ok 以外）は、その文をそのまま出す
+        $nothingFound = $fetchResult && ($fetchResult['message'] ?? '') === 'ok' && (int) ($fetchResult['fetched'] ?? 0) === 0;
+    @endphp
+
     <div class="w-full max-w-7xl rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
         <div class="mb-8 flex items-center justify-between">
             <h1 class="text-3xl font-bold text-gray-800">配信アーカイブ取得結果の確認</h1>
 
             <div class="flex gap-3">
-                <a href="{{ route('admin.archive-import.index') }}"
-                   class="rounded-xl border border-gray-300 px-5 py-3 text-sm font-medium hover:bg-gray-50">
-                    取得画面へ戻る
-                </a>
+                @foreach ($backLinks as $link)
+                    <a href="{{ $link['url'] }}"
+                       class="rounded-xl border border-gray-300 px-5 py-3 text-sm font-medium hover:bg-gray-50">
+                        {{ $link['label'] }}
+                    </a>
+                @endforeach
                 <a href="{{ route('admin.home') }}"
                    class="rounded-xl border border-gray-300 px-5 py-3 text-sm font-medium hover:bg-gray-50">
                     管理画面ホームへ
@@ -38,7 +54,9 @@
 
         @if ($fetchResult)
             <div class="mb-6 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
-                <p class="font-bold">{{ $fetchResult['message'] ?? '' }}</p>
+                <p class="font-bold">{{ $nothingFound
+                    ? (empty($fetchResult['errors']) ? '新しい動画は見つかりませんでした' : '動画を取得できませんでした（下のエラーを確認してください）')
+                    : ($fetchResult['message'] ?? '') }}</p>
                 <p>取得件数: {{ $fetchResult['fetched'] ?? $fetchResult['staged'] ?? 0 }} / スプシ保存件数: {{ $fetchResult['staged'] ?? 0 }}</p>
 
                 @if (!empty($fetchResult['skipped_with_url']))
@@ -51,6 +69,17 @@
                             <li>{{ $error['member'] }} ({{ $error['platform'] }}): {{ $error['message'] }}</li>
                         @endforeach
                     </ul>
+                @endif
+
+                @if ((int) ($fetchResult['fetched'] ?? 0) === 0)
+                    <div class="mt-3 flex flex-wrap gap-3">
+                        @foreach ($backLinks as $link)
+                            <a href="{{ $link['url'] }}"
+                               class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-bold hover:bg-gray-100">
+                                {{ $link['label'] }}
+                            </a>
+                        @endforeach
+                    </div>
                 @endif
             </div>
         @endif

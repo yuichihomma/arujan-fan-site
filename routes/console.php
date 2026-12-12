@@ -647,6 +647,32 @@ Artisan::command('archives:import-candidates
         return 0;
     })->purpose('判定案CSVを候補テーブルに取り込む（人の判定は残す）');
 
+Artisan::command('archives:export-twitcasting-candidates
+    {dir : 書き出し先（例: prototype/youtube-collector/daily/twitcasting）}
+    {--from= : この日（YYYY-MM-DD）以降の録画を取る。省略時は7日前}', function (\App\Services\Archive\TwitcastingCandidateExportService $exporter) {
+        $timezone = config('app.timezone', 'Asia/Tokyo');
+        $from = $this->option('from')
+            ? Carbon::parse($this->option('from'), $timezone)->startOfDay()
+            : Carbon::now($timezone)->subDays(7)->startOfDay();
+
+        try {
+            $result = $exporter->export(rtrim($this->argument('dir'), '/'), $from);
+        } catch (Throwable $exception) {
+            if (str_contains($exception->getMessage(), 'Invalid token')) {
+                $this->error('ツイキャスのトークンが無効です。作り直してください（設計書11.10）');
+
+                return 2;
+            }
+            $this->error($exception->getMessage());
+
+            return 1;
+        }
+
+        $this->info("ツイキャス: {$result['members']}人 / 録画 {$result['recordings']}本 / 「アルジャン」を含む {$result['candidates']}本");
+
+        return 0;
+    })->purpose('ツイキャスの録画を、判定案（propose.py）に通せる形で書き出す（設計書11.10）');
+
 Artisan::command('archives:import-official-candidates
     {path : 公式チャンネルの保存ファイル（例: prototype/youtube-collector/data-official/raw/<チャンネルID>.json）}
     {--from= : この日（YYYY-MM-DD）以降に投稿された動画だけ取り込む}
@@ -661,7 +687,7 @@ Artisan::command('archives:import-official-candidates
             return 1;
         }
 
-        $this->info(($dryRun ? '[dry-run] ' : '') . "新規 {$result['created']}件 / 更新 {$result['updated']}件 / 対象外 {$result['skipped']}件");
+        $this->info(($dryRun ? '[dry-run] ' : '') . "新規 {$result['created']}件 / 更新 {$result['updated']}件 / 対象外 {$result['skipped']}件（欄と同じ動画なので自動で承認 {$result['auto_approved']}件）");
 
         return 0;
     })->purpose('公式チャンネルの動画を、公式編集動画の候補に取り込む（人の判定は残す。設計書11.9）');
