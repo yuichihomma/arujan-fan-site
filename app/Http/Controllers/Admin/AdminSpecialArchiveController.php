@@ -8,6 +8,7 @@ use App\Models\ArchiveSection;
 use App\Models\Game;
 use App\Models\Member;
 use App\Models\Onedayarchive;
+use App\Models\SpecialSeries;
 use App\Services\Archive\CandidatePresenter;
 use App\Services\Archive\ParticipantComputationService;
 use Carbon\Carbon;
@@ -20,6 +21,7 @@ class AdminSpecialArchiveController extends Controller
     {
         $sections = ArchiveSection::query()
             ->where('section_type', 'special')
+            ->whereNull('special_series_id') // まとめの区切りは「日付をまたぐ特別回」の画面で扱う（設計書11.11）
             ->whereHas('members')
             ->with(['onedayarchive', 'members'])
             ->get()
@@ -48,6 +50,9 @@ class AdminSpecialArchiveController extends Controller
             ->groupBy(fn (ArchiveCandidate $candidate) => $candidate->event_date->format('Y-m-d'))
             ->map(fn ($list) => ['active' => $list->count(), 'pending' => $list->where('status', ArchiveCandidate::STATUS_PENDING)->count()]);
 
+        // 「まとめに移す」の選択肢（設計書11.11）
+        $seriesList = SpecialSeries::orderByDesc('id')->get(['id', 'name']);
+
         // 参加者の印（設計書11.13）。文言は日別編集画面と同じ
         $specialMarkLabels = [
             'no_stream' => ['text' => '配信なしで参加（URL未登録ではなく確認済み）', 'placeholder' => '配信なし'],
@@ -55,7 +60,7 @@ class AdminSpecialArchiveController extends Controller
             'members_only' => ['text' => '配信したがメンバー限定のためURLなし（確認済み）', 'placeholder' => 'メンバー限定のためURLなし'],
         ];
 
-        return view('admin.archives.special', compact('sections', 'members', 'games', 'allMembersForJs', 'registeredGameNamesForJs', 'candidateCounts', 'specialMarkLabels'));
+        return view('admin.archives.special', compact('sections', 'members', 'games', 'allMembersForJs', 'registeredGameNamesForJs', 'candidateCounts', 'seriesList', 'specialMarkLabels'));
     }
 
     /**
@@ -93,6 +98,7 @@ class AdminSpecialArchiveController extends Controller
         $existingSpecialSection = $archive
             ?->sections()
             ->where('section_type', 'special')
+            ->whereNull('special_series_id')
             ->whereHas('members')
             ->first();
 
@@ -106,7 +112,7 @@ class AdminSpecialArchiveController extends Controller
         }
 
         // ゲーム欄は、登録済みのゲームか未設定だけ保存できる（設計書11.6）。今の値から変えていないものは通す
-        $currentSpecial = $archive?->sections()->where('section_type', 'special')->first();
+        $currentSpecial = $archive?->sections()->where('section_type', 'special')->whereNull('special_series_id')->first();
         if (!Game::isSelectableName($validated['game_genre'] ?? '', $currentSpecial?->game_genre)) {
             throw ValidationException::withMessages([
                 'game_genre' => "ゲーム「{$validated['game_genre']}」は登録されていません。一覧から選ぶか、新しいゲームとして登録してください。",
@@ -143,7 +149,7 @@ class AdminSpecialArchiveController extends Controller
         }
 
         $section = ArchiveSection::firstOrCreate(
-            ['onedayarchive_id' => $archive->id, 'section_type' => 'special'],
+            ['onedayarchive_id' => $archive->id, 'section_type' => 'special', 'special_series_id' => null],
             ['section_title' => '特別回', 'game_genre' => '', 'tournament_name' => '']
         );
 

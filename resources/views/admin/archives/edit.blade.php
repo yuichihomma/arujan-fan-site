@@ -196,7 +196,10 @@
                 <p class="text-sm font-bold text-indigo-700">
                     この日は特別回としても登録されています（{{ $specialSection->members->count() }}人）。
                 </p>
-                <a href="{{ route('admin.archives.special.index') }}#special-section-{{ $specialSection->id }}"
+                {{-- まとめの区切り（設計書11.11）は、まとめの画面で編集する --}}
+                <a href="{{ $specialSection->special_series_id
+                        ? route('admin.archives.special-series.show', ['series' => $specialSection->special_series_id])
+                        : route('admin.archives.special.index') . '#special-section-' . $specialSection->id }}"
                    class="flex-shrink-0 rounded-xl bg-indigo-500 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-600">
                     特別回の編集画面を開く
                 </a>

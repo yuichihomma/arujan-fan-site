@@ -9,6 +9,7 @@ class ArchiveSection extends Model
     protected $fillable = [
         'onedayarchive_id',
         'section_type',
+        'special_series_id',
         'game_genre',
         'tournament_name',
         'section_title',
@@ -18,6 +19,12 @@ class ArchiveSection extends Model
     public function onedayarchive()
     {
         return $this->belongsTo(Onedayarchive::class);
+    }
+
+    // 日付をまたぐ特別回のまとめ（設計書11.11）。空なら1日だけの特別回か、通常の区切り
+    public function specialSeries()
+    {
+        return $this->belongsTo(SpecialSeries::class, 'special_series_id');
     }
 
     // ストリーマー（多対多）

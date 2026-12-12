@@ -90,6 +90,7 @@ h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
 .game { font-weight: 600; margin-right: .4rem; }
 .game.unknown { font-weight: 400; color: var(--muted); }
 .tournament, .section-title { color: var(--muted); font-size: .9em; }
+.series { color: var(--muted); font-size: .9em; margin: .25em 0 .5em; }
 .names { display: block; font-size: .9rem; }
 
 .year { margin-top: 1rem; }

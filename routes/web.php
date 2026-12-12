@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\Auth\AdminLoginController;
 use App\Http\Controllers\Admin\AdminArchiveController;
 use App\Http\Controllers\Admin\ArchiveImportController;
 use App\Http\Controllers\Admin\AdminSpecialArchiveController;
+use App\Http\Controllers\Admin\AdminSpecialSeriesController;
 use App\Http\Controllers\Admin\GameController;
 use App\Http\Controllers\Admin\OfficialCandidateController;
 use App\Http\Controllers\Admin\AmongusRecordController;
@@ -67,6 +68,15 @@ Route::middleware('admin.auth')->prefix('admin')->group(function () {
     Route::post('/archives/special/{section}/extract-participants-from-video', [AdminSpecialArchiveController::class, 'extractParticipantsFromVideo'])->name('admin.archives.special.extract-participants-from-video');
     Route::post('/archives/special/{section}/fill-missing-urls', [AdminSpecialArchiveController::class, 'fillMissingUrls'])->name('admin.archives.special.fill-missing-urls');
     Route::post('/archives/special/{section}/remove-member', [AdminSpecialArchiveController::class, 'removeMember'])->name('admin.archives.special.remove-member');
+
+    // 日付をまたぐ特別回（まとめ）（設計書11.11）
+    Route::get('/archives/special-series', [AdminSpecialSeriesController::class, 'index'])->name('admin.archives.special-series.index');
+    Route::post('/archives/special-series', [AdminSpecialSeriesController::class, 'store'])->name('admin.archives.special-series.store');
+    Route::get('/archives/special-series/{series}', [AdminSpecialSeriesController::class, 'show'])->name('admin.archives.special-series.show');
+    Route::post('/archives/special-series/{series}', [AdminSpecialSeriesController::class, 'update'])->name('admin.archives.special-series.update');
+    Route::post('/archives/special-series/{series}/entries', [AdminSpecialSeriesController::class, 'addEntries'])->name('admin.archives.special-series.entries');
+    Route::post('/archives/special-series/{series}/sections/{section}/remove-member', [AdminSpecialSeriesController::class, 'removeMember'])->name('admin.archives.special-series.remove-member');
+    Route::post('/archives/special/{section}/attach-series', [AdminSpecialSeriesController::class, 'attachSection'])->name('admin.archives.special.attach-series');
 
     Route::post('/games', [GameController::class, 'store'])->name('admin.games.store');
 

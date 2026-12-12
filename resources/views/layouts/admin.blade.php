@@ -68,6 +68,11 @@
                            class="block w-full rounded-2xl border border-gray-300 bg-gray-50 px-4 py-4 font-medium text-gray-700 hover:bg-gray-100">
                             特別回の管理
                         </a>
+
+                        <a href="{{ route('admin.archives.special-series.index') }}"
+                           class="block w-full rounded-2xl border border-gray-300 bg-gray-50 px-4 py-4 font-medium text-gray-700 hover:bg-gray-100">
+                            日付をまたぐ特別回
+                        </a>
                     </div>
 
                     <a href="{{ route('admin.home') }}"

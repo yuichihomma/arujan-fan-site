@@ -41,7 +41,15 @@ type Section struct {
 	Game       *string       `json:"game"`
 	Tournament *string       `json:"tournament"`
 	Title      *string       `json:"title"`
+	Series     *Series       `json:"series"`
 	Members    []Participant `json:"members"`
+}
+
+// Series は日付をまたぐ特別回のまとめ（設計書11.11）。Dates は同じまとめの全部の日付（古い順）。
+type Series struct {
+	ID    int      `json:"id"`
+	Name  string   `json:"name"`
+	Dates []string `json:"dates"`
 }
 
 type Day struct {

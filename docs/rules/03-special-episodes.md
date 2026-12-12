@@ -4,11 +4,11 @@
 
 ## 1. 「特別回」の実体
 
-独立したモデルではなく、`ArchiveSection.section_type = 'special'` という値で表現される（旧名 `external`。`2026_06_20_000001_rename_external_archive_sections_to_special.php` でリネーム）。通常の0次会〜4次会と同じ `ArchiveSection` テーブルを使う。
+独立したモデルではなく、`ArchiveSection.section_type = 'special'` という値で表現される（日付をまたぐ「まとめ」は7章）（旧名 `external`。`2026_06_20_000001_rename_external_archive_sections_to_special.php` でリネーム）。通常の0次会〜4次会と同じ `ArchiveSection` テーブルを使う。
 
 ## 2. 一覧（`index()`, `15-34`）
 
-`section_type = 'special'` かつ `whereHas('members')`（参加者が1人以上登録済み）の `ArchiveSection` を `onedayarchive`・`members` 付きでイベント日降順に一覧表示。
+`section_type = 'special'` かつ `special_series_id` が空（1日だけの特別回。まとめの区切りは出さない、`24行目`）かつ `whereHas('members')`（参加者が1人以上登録済み）の `ArchiveSection` を `onedayarchive`・`members` 付きでイベント日降順に一覧表示。
 
 ## 3. 新規登録・追加登録（`store()`, `78-180`）
 
@@ -21,10 +21,10 @@
 - `members.*.no_stream` / `members.*.url_expired` / `members.*.members_only`（設計書11.13。下の「参加者の印」）
 
 登録ルール:
-1. 対象日に参加者ありの特別回セクションが既にあるかを先に調べる（`88-93`）。あれば「追加登録」扱い。
+1. 対象日に参加者ありの1日だけの特別回セクション（`special_series_id` が空）が既にあるかを先に調べる（`88-93`）。あれば「追加登録」扱い。
 2. **追加登録でない場合に限り、対象日にすでに通常アーカイブ（`Onedayarchive::hasNonSpecialContent()` が true）が存在すれば登録を拒否**（`63行目`）。通常アーカイブしか無い日に特別回を新しく立てることはできない。追加登録は、同じ日に通常アーカイブがあっても拒否しない。
 3. **選択メンバーが1人以上必要**（ただし、登録済みの特別回に候補だけを入れて保存するとき（`approved_candidates` がある追加登録）は0人でもよい。`AdminSpecialArchiveController.php:127`）（`72-76`）。さらに追加登録でない場合に限り、`Member::hasEnoughMainMembers($selectedIds)` を満たす必要がある。満たさない場合「アルジャンのメインメンバーが2人以上いないと登録できません」で拒否（`81-85`）。
-4. 対象日の `Onedayarchive` が無ければ空の公式フィールドで新規作成し、`ArchiveSection` を `section_title = '特別回'` で `firstOrCreate`（`140-143`）。`game_genre` と `tournament_name` は送信値で上書きする（未入力なら空文字）。
+4. 対象日の `Onedayarchive` が無ければ空の公式フィールドで新規作成し、`ArchiveSection` を `section_title = '特別回'`・`special_series_id = null` で `firstOrCreate`（`140-143`。同じ日のまとめの区切りには入れない）。`game_genre` と `tournament_name` は送信値で上書きする（未入力なら空文字）。
 5. メンバーのpivotデータは `sync` ではなく **`syncWithoutDetaching`** を使う（既存参加者を消さないため）。中身は `memberPivot()` で作る（下の「参加者の印」）。
 6. 候補ポップアップで「フォームに入れた」候補（`approved_candidates`）は、保存できたときに承認にする。そのうえで、候補の本人がこの特別回にURLなしで入っていれば、候補のURLを入れる（`ArchiveCandidate::fillEmptyUrlIn()`、`app/Models/ArchiveCandidate.php:64`。設計書11.5）。入力済みのURLと、印（下の「参加者の印」）がある人は変えない。「参加者を追加」のフォームは登録済みの人を足さないため、これが無いと本人のURLが捨てられる。
 
@@ -55,3 +55,14 @@
 ## 候補ポップアップ
 
 特別回の管理画面でも、取り込み済みの候補（`archive_candidates`）から参加メンバーを入れられる（2026-12-06〜、設計書11.5）。詳細は [07-archive-candidates.md](07-archive-candidates.md#特別回の管理画面adminarchivesspecial)。
+
+## 7. 日付をまたぐ特別回（まとめ）（設計書11.11、2026-12-08〜）
+
+実装: `app/Http/Controllers/Admin/AdminSpecialSeriesController.php`、`app/Services/Archive/SpecialSeriesService.php`。画面: `/admin/archives/special-series`（ルート `admin.archives.special-series.*`）。
+
+- 実体: `special_series`（名前・ゲーム）と、特別回の区切りの `archive_sections.special_series_id`。区切りは実際の配信日ごとに1つ（開催日・`special`・まとめIDで `firstOrCreate`、`SpecialSeriesService::sectionFor()`）。同じ日に、通常の区切り・1日だけの特別回・まとめの区切りが並びうる。
+- 登録（`addEntries()`, `SpecialSeriesService.php:36`）: 「メンバー＋動画URL＋日付」の行ごとに登録する。**メインメンバー2人以上・通常アーカイブがある日は不可、のルールはかけない**。メンバーが空の行は無視（コントローラー）。日付が空ならYouTubeの動画の配信開始日時から決める（`resolveDates()`, `152`。`fetchVideosByUrls()` = `videos.list`。`search.list` は使わない）。**9:00より前に始まった配信は前の日**（`streamDate()`, `179`）。日付が決まらない行が1つでもあれば、何も保存せずに行ごとのエラーを返す。pivotは `syncWithoutDetaching`（同じ人・同じ日なら上書き）。
+- まとめの区切りの大会名・ゲームは、まとめの名前・ゲームと同じ。まとめを変えると全部の区切りに反映する（`updateSeries()`, `126`）。ゲームは `Game::isSelectableName` を通す。
+- 参加者を外す（`removeMember()`, `138`）: 区切りが空になったら区切りを消し、その日に区切りが無く、公式配信・公式編集動画のURLも無ければ開催日も消す（`deleteSectionIfEmpty()`, `215`）。
+- まとめに移す（特別回の管理画面の各特別回、`attachSection()` → `moveSectionToSeries()`, `77`）: 既存か新しいまとめを選ぶ。元の区切りをそのまとめの区切りにし（元の日にそのまとめの区切りがすでにあればそちらへ寄せる）、参加者ごとに動画の配信日を調べて別の日の区切りへ移す。pivotの印（URL・要確認・配信なし・URL切れ・メン限）はそのまま移す。配信日が分からない参加者は元の日に残る。
+- 日別編集画面の「特別回の編集画面を開く」は、その日の特別回がまとめの区切りなら、まとめの画面へ飛ぶ（`resources/views/admin/archives/edit.blade.php`）。

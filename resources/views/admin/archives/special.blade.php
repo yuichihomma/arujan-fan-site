@@ -14,6 +14,11 @@
     <p class="mb-6 text-sm text-gray-500">
         特別回はアルジャン企画に限らず、他コミュニティとの対抗戦などイレギュラーな内容のため、時間帯による自動判定の対象外にしています。ここで手動で動画URLを設定してください。
     </p>
+    <p class="-mt-4 mb-6 text-sm text-gray-500">
+        メンバーがそれぞれ別の日に配信したもの（例: フェスの振り返り雑談）は
+        <a href="{{ route('admin.archives.special-series.index') }}" class="font-bold text-indigo-600 underline">日付をまたぐ特別回</a>
+        で登録してください。
+    </p>
 
     @if(session('success'))
         <div class="mb-6 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-bold text-green-700">
@@ -270,6 +275,31 @@
                         </button>
                     </div>
                 </form>
+
+                {{-- 代表日に全員分を入れた特別回を、配信日ごとに振り分けてまとめに移す（設計書11.11） --}}
+                <div class="border-t border-gray-200 bg-white p-5">
+                    <form action="{{ route('admin.archives.special.attach-series', ['section' => $section->id]) }}" method="POST"
+                          class="flex flex-wrap items-end gap-3"
+                          onsubmit="return confirm('参加者ごとに動画の配信日を調べて、配信日ごとの区切りに移します。よろしいですか？')">
+                        @csrf
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-gray-700">日付をまたぐ特別回（まとめ）に移す</label>
+                            <select name="series_id" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                                <option value="">新しいまとめを作る →</option>
+                                @foreach($seriesList as $series)
+                                    <option value="{{ $series->id }}">{{ $series->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <input type="text" name="new_series_name" value="{{ $section->tournament_name }}"
+                               class="w-72 rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                               placeholder="新しいまとめの名前">
+                        <button type="submit" class="rounded-lg border border-indigo-400 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100">
+                            まとめに移す
+                        </button>
+                        <p class="w-full text-xs text-gray-500">メンバーがそれぞれ別の日に配信したもの（例: 振り返り雑談）を、実際の配信日ごとに分けます。配信日が分からない人はこの日に残ります。</p>
+                    </form>
+                </div>
 
                 <div class="border-t border-gray-200 bg-gray-50 p-5">
                     <form action="{{ route('admin.archives.special.store') }}" method="POST" class="space-y-3">
