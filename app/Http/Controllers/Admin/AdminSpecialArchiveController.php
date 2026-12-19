@@ -175,10 +175,13 @@ class AdminSpecialArchiveController extends Controller
                 ->update(['status' => ArchiveCandidate::STATUS_APPROVED, 'decided_at' => now()]);
 
             // 本人がすでにURLなしで入っていた（「参加者を追加」では足されない）ときも、URLを入れる
-            ArchiveCandidate::whereIn('id', $validated['approved_candidates'])
+            // （each() は false が返ると途中で止まるので使わない。fillEmptyUrlIn() は入力済みの人に false を返す）
+            $approved = ArchiveCandidate::whereIn('id', $validated['approved_candidates'])
                 ->where('event_date', $date)
-                ->get()
-                ->each(fn (ArchiveCandidate $candidate) => $candidate->fillEmptyUrlIn($section));
+                ->get();
+            foreach ($approved as $candidate) {
+                $candidate->fillEmptyUrlIn($section);
+            }
         }
 
         return redirect()
@@ -200,6 +203,8 @@ class AdminSpecialArchiveController extends Controller
             'members.*.no_stream' => ['nullable'],
             'members.*.url_expired' => ['nullable'],
             'members.*.members_only' => ['nullable'],
+            'approved_candidates' => ['nullable', 'array'],
+            'approved_candidates.*' => ['integer'],
         ]);
 
         if (!Game::isSelectableName($validated['game_genre'] ?? '', $section->game_genre)) {
@@ -215,6 +220,16 @@ class AdminSpecialArchiveController extends Controller
 
         foreach ($validated['members'] ?? [] as $memberId => $data) {
             $section->members()->updateExistingPivot($memberId, self::memberPivot($data));
+        }
+
+        // 候補からURL欄に入れた分は、保存した本人のURLが候補と同じ動画のときだけ承認にする（設計書11.5）
+        if (!empty($validated['approved_candidates'])) {
+            $savedUrls = $section->members()->get()->mapWithKeys(fn (Member $member) => [$member->id => (string) $member->pivot->video_url]);
+            ArchiveCandidate::whereIn('id', $validated['approved_candidates'])
+                ->where('event_date', $section->onedayarchive->event_date)
+                ->get()
+                ->filter(fn (ArchiveCandidate $candidate) => $candidate->video_url && ($savedUrls[$candidate->member_id] ?? '') === $candidate->video_url)
+                ->each(fn (ArchiveCandidate $candidate) => $candidate->forceFill(['status' => ArchiveCandidate::STATUS_APPROVED, 'decided_at' => now()])->save());
         }
 
         return redirect()

@@ -185,6 +185,8 @@
 
                 <form id="special-update-form-{{ $section->id }}" action="{{ route('admin.archives.special.update', ['section' => $section->id]) }}" method="POST">
                     @csrf
+                    {{-- 候補からURL欄に入れた分の承認の印（設計書11.5） --}}
+                    <div id="special-update-approved-{{ $section->id }}"></div>
 
                     @if($missingUrlCount > 0)
                         <div class="flex items-center justify-between gap-3 border-t border-gray-200 bg-indigo-50 px-5 py-3">
@@ -539,7 +541,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // 通常アーカイブ編集画面のextractFromVideoと同じ「保存前の候補提示」の考え方）。
         // 既存の選択は上書きしない。
         // 候補ポップアップの「フォームに入れる」（設計書11.5）。既に選んでいる人は、URLが空のときだけ候補のURLを入れる。
-        // 登録済みの特別回の参加者（excludeMemberIds）は入れない。
+        // 登録済みの特別回の参加者（excludeMemberIds）は入れない（本人のURLは fillRegisteredUrl() が上の一覧に入れる）。
         function addCandidateMembers(members) {
             const excludeIds = config.excludeMemberIds || [];
             members.forEach(member => {
@@ -755,23 +757,55 @@ document.addEventListener('DOMContentLoaded', function () {
         button.textContent = `この日の候補 ${active.length}件` + (pending ? `（未判定 ${pending}）` : '');
     }
 
+    function addApproved(box, id) {
+        if (box.querySelector(`input[value="${id}"]`)) return;
+        const input = document.createElement('input');
+        input.type = 'hidden'; input.name = 'approved_candidates[]'; input.value = id;
+        box.append(input);
+    }
+
+    // 候補の本人が登録済みのとき、上の一覧のURL欄が空（印も無い）なら候補のURLを入れる（設計書11.5）。
+    // 戻り値はポップアップに出す文。本人が登録済みでなければ null
+    function fillRegisteredUrl(sectionId, candidate, members) {
+        const input = document.getElementById(`special-video-url-${sectionId}-${candidate.member.id}`);
+        if (!input) return null;
+
+        const current = input.value.trim();
+        const marked = input.disabled;
+        if (!marked && current === '') {
+            input.value = candidate.video_url;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        // 未登録の参加者を足せるのは「追加する」だけなので、そのときは「この特別回を保存」では承認にしない
+        const hasNew = members.some(m => !document.getElementById(`special-video-url-${sectionId}-${m.id}`));
+        if (marked || (current !== '' && current !== candidate.video_url)) {
+            return '本人は登録済みのため変更なし（「追加する」で承認）';
+        }
+        if (!hasNew) addApproved(document.getElementById(`special-update-approved-${sectionId}`), candidate.id);
+        const done = current === '' ? '上の一覧のURL欄に入れた' : '同じURLが登録済みのため変更なし';
+        return hasNew
+            ? `${done}。未登録の参加者は「参加者を追加」に入れた（「追加する」で承認）`
+            : `${done}（「この特別回を保存」か「追加する」で承認）`;
+    }
+    const queuedMessages = {}; // `${フォーム}-${候補ID}` → ポップアップに出す文
+
     const candidatePopup = window.createCandidateDialog({
         statusUrlTemplate: candidateData.statusUrlTemplate,
         sectionLabels: candidateData.sectionLabels,
         groupBySection: true,
         saveLabel: '特別回を登録',
-        isQueued: id => !!openButton && !!approvedBox(openButton).querySelector(`input[value="${id}"]`),
+        isQueued: id => !!openButton && !!approvedBox(openButton).querySelector(`input[value="${id}"]`)
+            && (queuedMessages[`${openButton.dataset.form}-${id}`] || true),
         put(candidate, members) {
             const selector = memberSelectors[openButton.dataset.form];
             if (!selector) return null;
             selector.addCandidateMembers(members);
-            const box = approvedBox(openButton);
-            if (!box.querySelector(`input[value="${candidate.id}"]`)) {
-                const input = document.createElement('input');
-                input.type = 'hidden'; input.name = 'approved_candidates[]'; input.value = candidate.id;
-                box.append(input);
-            }
-            return '参加メンバー';
+            addApproved(approvedBox(openButton), candidate.id);
+            const message = openButton.dataset.form === 'new' ? null : fillRegisteredUrl(openButton.dataset.form, candidate, members);
+            if (!message) return '参加メンバー';
+            queuedMessages[`${openButton.dataset.form}-${candidate.id}`] = message;
+            return { message };
         },
         onChange: () => openButton && refreshCandidateButton(openButton),
     });

@@ -191,6 +191,13 @@
             @endforeach
         </div>
 
+        {{-- 候補ポップアップの「入れる枠」で特別回を選んだ分（設計書11.2）。「保存する」で登録する --}}
+        <div id="special-entries-box" style="display: none" class="rounded-2xl border border-indigo-200 bg-white p-6">
+            <h2 class="text-lg font-bold text-gray-800">特別回に入れる分</h2>
+            <p class="mb-4 mt-1 text-xs text-gray-500">まだ保存していません。「保存する」を押すと登録します。</p>
+            <div id="special-entries-list" class="space-y-4"></div>
+        </div>
+
         @if($specialSection)
             <div class="flex items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50 px-6 py-5">
                 <p class="text-sm font-bold text-indigo-700">
@@ -298,6 +305,7 @@
         'registerGameUrl' => route('admin.games.store'),
         'candidates' => $candidatesForJs,
         'sectionLabels' => $sectionConfigs,
+        'specialTargets' => $specialTargetsForJs,
         'candidateStatusUrlTemplate' => route('admin.archives.candidates.status', ['date' => $date, 'candidate' => '__ID__']),
         'date' => $date,
     ];
@@ -922,21 +930,90 @@ document.addEventListener('DOMContentLoaded', function () {
         button.style.whiteSpace = 'pre-line';
     }
 
+    function approve(candidateId) {
+        if (isQueued(candidateId)) return;
+        const input = document.createElement('input');
+        input.type = 'hidden'; input.name = 'approved_candidates[]'; input.value = candidateId;
+        approvedInputs.append(input);
+    }
+
+    // ---- 特別回に入れる分（設計書11.2） ----
+    const specialTargets = Object.fromEntries((data.specialTargets || []).map(t => [t.key, t]));
+    const specialEntries = {}; // 入れる先 → { メンバーID: { id, name, video_url, candidateId } }
+    const putTargets = {};     // 候補ID → 入れた先の Set（本人を外したとき、ほかの枠にも入れていれば承認を残す）
+
+    function renderSpecialEntries() {
+        const groups = Object.entries(specialEntries).filter(([, members]) => Object.keys(members).length);
+        document.getElementById('special-entries-box').style.display = groups.length ? '' : 'none';
+        document.getElementById('special-entries-list').replaceChildren(...groups.map(([key, members]) => {
+            const group = document.createElement('div');
+            const heading = document.createElement('div');
+            heading.className = 'mb-2 text-sm font-bold text-indigo-700';
+            heading.textContent = specialTargets[key].label;
+            group.append(heading, ...Object.values(members).map(member => {
+                const row = document.createElement('div');
+                row.className = 'mb-1 flex items-center gap-3 rounded-lg border border-gray-300 px-3 py-2 text-sm';
+                const name = document.createElement('span');
+                name.className = 'font-medium text-gray-800'; name.textContent = member.name;
+                const url = document.createElement('span');
+                url.className = 'min-w-0 flex-1 truncate text-xs text-gray-500'; url.textContent = member.video_url || 'URLなし';
+                const input = document.createElement('input');
+                input.type = 'hidden'; input.name = `special_entries[${key}][${member.id}]`; input.value = member.video_url;
+                const remove = document.createElement('button');
+                remove.type = 'button'; remove.className = 'flex-shrink-0 text-red-500'; remove.textContent = '外す';
+                remove.addEventListener('click', () => {
+                    delete members[member.id];
+                    if (member.candidateId) {
+                        putTargets[member.candidateId]?.delete(key);
+                        if (!putTargets[member.candidateId]?.size) approvedInputs.querySelector(`input[value="${member.candidateId}"]`)?.remove();
+                    }
+                    renderSpecialEntries();
+                });
+                row.append(name, url, input, remove);
+                return row;
+            }));
+            return group;
+        }));
+    }
+
+    // 登録済みの人は、URLが空のときに候補のURLを入れるだけ。ほかは変えないので並べない
+    function putSpecial(key, candidate, members) {
+        const target = specialTargets[key];
+        const entries = specialEntries[key] ??= {};
+        let added = 0;
+        let selfUnchanged = false;
+        members.forEach(member => {
+            const isSelf = member.id === String(candidate.member.id);
+            const registered = member.id in target.members;
+            if (registered && !(member.video_url && target.members[member.id])) {
+                if (isSelf) selfUnchanged = true;
+                return;
+            }
+            const entry = entries[member.id] ??= { id: member.id, name: member.name, video_url: '' };
+            if (!entry.video_url && member.video_url) { entry.video_url = member.video_url; entry.candidateId = candidate.id; }
+            added++;
+        });
+        renderSpecialEntries();
+        const parts = [];
+        if (selfUnchanged) parts.push('本人は登録済みのため変更なし');
+        if (added) parts.push(`${added}人を「特別回に入れる分」に入れた`);
+        return { message: `${target.label} — ${parts.join('。')}（「保存する」で承認）` };
+    }
+
     const popup = window.createCandidateDialog({
         statusUrlTemplate: data.candidateStatusUrlTemplate,
         sectionLabels: data.sectionLabels,
-        targetLabels: data.sectionLabels,
+        targetLabels: { ...data.sectionLabels, ...Object.fromEntries((data.specialTargets || []).map(t => [t.key, t.label])) },
         saveLabel: '保存する',
         isQueued,
         put(candidate, members, targetType) {
+            const isSpecial = targetType in specialTargets;
             const controller = window.archiveSectionControllers?.[targetType];
-            if (!controller) return null;
+            if (!isSpecial && !controller) return null;
+            (putTargets[candidate.id] ??= new Set()).add(targetType);
+            approve(candidate.id);
+            if (isSpecial) return putSpecial(targetType, candidate, members);
             controller.addMembers(members);
-            if (!isQueued(candidate.id)) {
-                const input = document.createElement('input');
-                input.type = 'hidden'; input.name = 'approved_candidates[]'; input.value = candidate.id;
-                approvedInputs.append(input);
-            }
             return `${data.sectionLabels[targetType]}の参加者欄`;
         },
         onChange: () => refreshButton(openGroup),

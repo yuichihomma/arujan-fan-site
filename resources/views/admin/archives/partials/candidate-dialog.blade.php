@@ -22,8 +22,9 @@
  *   targetLabels       「入れる枠」の選択肢 { type: label }。無ければ選択欄を出さない
  *   groupBySection     true なら推定枠ごとに見出しを分けて並べる
  *   saveLabel          「保存する」など、承認になるボタンの名前
- *   put(candidate, members, targetType)  「フォームに入れる」。入れた先の説明を返す（入れられなければ null）
- *   isQueued(id)       フォームに入れ済みか
+ *   put(candidate, members, targetType)  「フォームに入れる」。入れた先の説明を返す（入れられなければ null）。
+ *                      { message } を返すと、その文をそのまま出す
+ *   isQueued(id)       フォームに入れ済みか。文字列を返すと、その文をそのまま出す
  *   onChange()         判定が変わったあと（ボタンの件数を直すなど）
  *
  * 戻り値: { open(title, list, date, saveLabel) }  saveLabel を渡すと、そのときだけ options.saveLabel の代わりに使う
@@ -150,8 +151,9 @@ window.createCandidateDialog = function (options) {
             info.append(targetLabel);
         }
 
+        const queued = options.isQueued(candidate.id);
         const statusLine = el('div', 'text-xs text-gray-500',
-            options.isQueued(candidate.id) ? `フォームに入れた（「${current.saveLabel}」で承認）` : `判定: ${candidate.status_label}`);
+            typeof queued === 'string' ? queued : queued ? `フォームに入れた（「${current.saveLabel}」で承認）` : `判定: ${candidate.status_label}`);
 
         const actions = el('div', 'flex flex-wrap gap-2');
         const btn = (label, cls, fn) => {
@@ -163,7 +165,8 @@ window.createCandidateDialog = function (options) {
             [...candidate.participants, ...excluded].filter(p => !removed.has(p.id))
                 .forEach(p => members.push({ id: String(p.id), name: p.name, video_url: '', reason: '候補の推定参加者' }));
             const where = options.put(candidate, members, target?.value);
-            if (where) statusLine.textContent = `${where}に入れた（「${current.saveLabel}」で承認）`;
+            if (where?.message) statusLine.textContent = where.message;
+            else if (where) statusLine.textContent = `${where}に入れた（「${current.saveLabel}」で承認）`;
         });
         btn('却下', 'border-red-500 text-red-600 hover:bg-red-50', () => setStatus(candidate, 'rejected', statusLine));
         btn('保留', 'border-amber-500 text-amber-700 hover:bg-amber-50', () => setStatus(candidate, 'held', statusLine));

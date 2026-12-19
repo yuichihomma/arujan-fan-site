@@ -46,32 +46,38 @@
   - 「参加者」の見出しが無い概要欄は、同じ日に自分の名前を挙げている人（2人以上いるとき）の概要欄・タイトルと見比べ、誰の所にも無い名前を外す（`unmatched_names()`、`propose.py:219`）。見比べた相手本人・自分のタイトルにある名前・同じ時間に配信していて参加者欄の無い人は残す。外した人は「外した参加者」列に入り、ポップアップに取り消し線つきで出る。
 - `propose.py`: 保存フォルダをカンマ区切りで複数受け取る。動画IDは `video_id_of()`（ツイキャスは `tc:`）。他の人の参加者欄から足す候補のURLは、保存ファイルの `url` があればそれを使う。「サムネイル」列はツイキャスの候補だけ値がある。
 - 取り込み: `CandidateImportService::videoIdFromUrl()`（`app/Services/Archive/CandidateImportService.php:127`）でツイキャスのURLを `tc:<録画ID>` にする。「サムネイル」列を `archive_candidates.thumbnail_url` に入れる（無い列は空）。
-- ポップアップ: `CandidatePresenter` が `platform`（`twitcasting`/`youtube`）と `thumbnail_url` を渡す。ツイキャスの候補は保存したサムネイルを出し、「ここで再生」の代わりに「ツイキャスで開く」リンクを出す（`resources/views/admin/archives/partials/candidate-dialog.blade.php:82`）。
+- ポップアップ: `CandidatePresenter` が `platform`（`twitcasting`/`youtube`）と `thumbnail_url` を渡す。ツイキャスの候補は保存したサムネイルを出し、「ここで再生」の代わりに「ツイキャスで開く」リンクを出す（`resources/views/admin/archives/partials/candidate-dialog.blade.php:83`）。
 
 ## ポップアップ（共通の部品）
 
 - 日別編集画面と特別回の管理画面で同じものを使う: `resources/views/admin/archives/partials/candidate-dialog.blade.php`（`window.createCandidateDialog`）。
 - 候補のデータは `app/Services/Archive/CandidatePresenter.php:17` の `forDate()` で作る。その日の候補を開始時刻順に、却下したものも含めて返す。推定参加者・外した参加者は、メンバーに無いIDと本人を除く。
-- 「フォームに入れる」（`candidate-dialog.blade.php:153`）: 本人を動画URL付きで、推定参加者（×で外したもの以外）をURLなしで、画面ごとの `put()` に渡す。
-- 「却下」「保留」「未判定に戻す」は押した時点で保存する（`candidate-dialog.blade.php:46`。保存先は `AdminArchiveController.php:483`）。`approved` はここでは受け付けない（422）。URLの日付と候補の日付が違えば404。
-- 却下した候補は一覧から外し、一番下の畳んだ「却下した候補（○件）」に置く。そこで「未判定に戻す」を押すと一覧に戻る（`candidate-dialog.blade.php:188` の `render()`。却下・戻すを押すとその場で描き直す: `candidate-dialog.blade.php:67`）。2026-12-06から（設計書11.2）。
+- 「フォームに入れる」（`candidate-dialog.blade.php:163`）: 本人を動画URL付きで、推定参加者（×で外したもの以外）をURLなしで、画面ごとの `put()` に渡す。
+- 「却下」「保留」「未判定に戻す」は押した時点で保存する（`candidate-dialog.blade.php:47`。保存先は `AdminArchiveController.php:535`）。`approved` はここでは受け付けない（422）。URLの日付と候補の日付が違えば404。
+- 却下した候補は一覧から外し、一番下の畳んだ「却下した候補（○件）」に置く。そこで「未判定に戻す」を押すと一覧に戻る（`candidate-dialog.blade.php:199` の `render()`。却下・戻すを押すとその場で描き直す: `candidate-dialog.blade.php:68`）。2026-12-06から（設計書11.2）。
 
 ## 日別編集画面（`/admin/archives/{date}/edit`）
 
-- 候補を `pre`〜`fourth` はその区切りへ、`special` と時間帯外は `other` にまとめる（`AdminArchiveController.php:511`）。
-- 区分の列に「候補 ○件（未判定 ○）」ボタン（`edit.blade.php:138`）、`other` は画面上部の「枠外の候補」ボタン（`edit.blade.php:18`）。件数に**却下した候補は数えず**、その枠の候補が全部却下ならボタンを出さない（`edit.blade.php:13, 132`）。判定を変えるとボタンの件数もその場で直す（`edit.blade.php:987` の `refreshButton()`）。
-- ポップアップでは「入れる枠」を選べる。「フォームに入れる」は選んだ枠の参加者欄に既存の `addMembers` で足すので、入力済みのURLは上書きしない（`edit.blade.php:728` で公開）。同時に `approved_candidates[]` の隠し項目を足す（`edit.blade.php:77`）。
-- **承認になるのは「保存する」を押したときだけ**。`update()` で、送られてきた `approved_candidates` のうち同じ日付の候補を `approved` にする（`AdminArchiveController.php:240, 275`）。保存しなければ承認にならない。
+- 候補を `pre`〜`fourth` はその区切りへ、`special` と時間帯外は `other` にまとめる（`AdminArchiveController.php:627`）。
+- 区分の列に「候補 ○件（未判定 ○）」ボタン（`edit.blade.php:142`）、`other` は画面上部の「枠外の候補」ボタン（`edit.blade.php:17`）。件数に**却下した候補は数えず**、その枠の候補が全部却下ならボタンを出さない（`edit.blade.php:13, 132`）。判定を変えるとボタンの件数もその場で直す（`edit.blade.php:922` の `refreshButton()`）。
+- ポップアップでは「入れる枠」を選べる。「フォームに入れる」は選んだ枠の参加者欄に既存の `addMembers` で足すので、入力済みのURLは上書きしない（`edit.blade.php:725` で公開）。同時に `approved_candidates[]` の隠し項目を足す（`edit.blade.php:77`）。
+- 「入れる枠」では特別回も選べる（2026-12-13から、設計書11.2）。選択肢は `AdminArchiveController::specialTargetsForJs()` が作る: その日に登録済みの1日だけの特別回（参加者がいるもの。`section-ID`）と、すべてのまとめ（`series-ID`）。新しい特別回・まとめはここからは作れない。
+  - 「フォームに入れる」で「特別回に入れる分」の欄に並べ、`special_entries[入れる先][メンバーID]=URL` で送る（`edit.blade.php` の `putSpecial()`・`renderSpecialEntries()`）。登録済みの人は、URLが空（印も無い）で候補の本人のときだけ並べる。本人を外すと、ほかの枠に入れていなければ承認の印も消す。
+  - 保存時は `resolveSpecialEntries()` で入れる先（1日だけの特別回は同じ日付のものだけ）とメンバーを確かめ、おかしければ何も保存しない。まとめのその日の区切りが無ければ作る。足すのは `SpecialSeriesService::addKeepingExisting()` で、入力済みのURLと印は変えない。YouTube APIは呼ばない。
+- **承認になるのは「保存する」を押したときだけ**。`update()` で、送られてきた `approved_candidates` のうち同じ日付の候補を `approved` にする（`AdminArchiveController.php:263, 320`）。保存しなければ承認にならない。
 - 保存時の人数ルール（1次会はメインメンバー2人以上など）は2026-12-06に外した（[02-archive-calendar.md](02-archive-calendar.md) 6章）。候補から入れた参加者は、誰でも何人でも保存できる。
 
 ## 特別回の管理画面（`/admin/archives/special`）
 
 2026-12-06から（設計書11.5）。
-- 「新しい特別回を登録」: 日付を選ぶと、その日の候補を `GET /admin/archives/special/candidates?date=`（`routes/web.php:57`、`AdminSpecialArchiveController.php:57`）で取りに行き、却下以外が1件以上あれば「この日の候補 ○件（未判定 ○）」ボタンを出す（`special.blade.php:53, 769`）。日付を変えると、入れた候補の承認の印は消す。
-- 登録済みの特別回の「参加者を追加」: その日の候補が却下以外で1件以上あればボタンを出す（`special.blade.php:288`。件数は `AdminSpecialArchiveController.php:44`）。押したときに候補を取りに行く（`special.blade.php:713`）。
-- ポップアップには**その日の全部の枠**の候補を、推定枠ごとに見出しを分けて出す（`candidate-dialog.blade.php:169`）。特別回の日も、候補は開始時刻から「1次会」などと推定されているため。「入れる枠」の選択は出さない。
-- 「フォームに入れる」は「参加メンバー」に足す（`special.blade.php:528` の `addCandidateMembers()`）。既に選んでいる人はURLが空のときだけ候補のURLを入れる。登録済みの特別回の参加者は入れない。
-- 「特別回を登録」「追加する」で保存できたときだけ、送られてきた `approved_candidates` のうち同じ日付の候補を `approved` にする（`AdminSpecialArchiveController.php:150`）。登録ルール（新しく立てるときはメインメンバー2人以上など）で保存できなければ承認にならない。
+- 「新しい特別回を登録」: 日付を選ぶと、その日の候補を `GET /admin/archives/special/candidates?date=`（`routes/web.php:57`、`AdminSpecialArchiveController.php:69`）で取りに行き、却下以外が1件以上あれば「この日の候補 ○件（未判定 ○）」ボタンを出す（`special.blade.php:58, 828`）。日付を変えると、入れた候補の承認の印は消す。
+- 登録済みの特別回の「参加者を追加」: その日の候補が却下以外で1件以上あればボタンを出す（`special.blade.php:319`。件数は `AdminSpecialArchiveController.php:46`）。押したときに候補を取りに行く（`special.blade.php:813`）。
+- ポップアップには**その日の全部の枠**の候補を、推定枠ごとに見出しを分けて出す（`candidate-dialog.blade.php:180`）。特別回の日も、候補は開始時刻から「1次会」などと推定されているため。「入れる枠」の選択は出さない。
+- 「フォームに入れる」は「参加メンバー」に足す（`special.blade.php:545` の `addCandidateMembers()`）。既に選んでいる人はURLが空のときだけ候補のURLを入れる。登録済みの特別回の参加者は入れない。
+- 登録済みの特別回で候補の本人がすでに参加者に入っているときは、上の一覧のURL欄が空（印も無い）ならその場で候補のURLを入れる（`special.blade.php` の `fillRegisteredUrl()`）。入力済みのURL・印がある人は変えず、ポップアップに「登録済みのため変更なし」と出す。2026-12-13から（設計書11.5）。
+- 「この特別回を保存」（`AdminSpecialArchiveController::update()`）でも、送られてきた `approved_candidates` のうち同じ日付で、**保存した本人のURLが候補のURLと同じもの**だけを `approved` にする。候補の推定参加者に未登録の人がいるとき・本人のURLを変えなかったときは、画面から送らない（承認は「追加する」）。
+- 「追加する」（`store()`）で承認にするとき、本人のURLが空（印も無い）なら候補のURLを入れる（`ArchiveCandidate::fillEmptyUrlIn()`、`app/Models/ArchiveCandidate.php:64`）。承認する候補が複数あるときは全件を見る（入力済みの人がいても途中で止めない）。
+- 「特別回を登録」「追加する」で保存できたときだけ、送られてきた `approved_candidates` のうち同じ日付の候補を `approved` にする（`AdminSpecialArchiveController.php:172`）。登録ルール（新しく立てるときはメインメンバー2人以上など）で保存できなければ承認にならない。
 
 ## カレンダー（`/admin/archives`）
 
@@ -88,7 +94,7 @@
   - 取り込みの最後に `OfficialCandidateImportService::approveAlreadyFilled()`（`OfficialCandidateImportService.php:62`）を呼ぶ。公式編集動画の欄にすでに同じ動画IDが入っている日の**未判定**の候補を承認にする。欄に別の動画が入っている日・却下済みの候補はそのまま。`--dry-run` では呼ばない。
 - 日別編集画面: 「公式編集動画」の見出しの横に「公式の候補 ○件（未判定 ○）」ボタン（却下を除いて0件なら出さない）。ポップアップ（`resources/views/admin/archives/partials/official-candidate-dialog.blade.php`）でサムネイル・投稿日時・長さ・印（生配信・プレミア／今入っている／保存待ち）を出す。
   - 「これにする」でタイトル・URLの欄と `approved_official_candidate` に入れる。
-  - 保存したとき、その日の未判定の候補のうち、欄のURLに動画IDが入っているものを承認にする（`AdminArchiveController.php:312` → `approveAlreadyFilled($date)`）。ポップアップで選んだかどうかは見ない（手でURLを貼っても承認になる）。別のURLに書き換えて保存したら承認しない。
+  - 保存したとき、その日の未判定の候補のうち、欄のURLに動画IDが入っているものを承認にする（`AdminArchiveController.php:328` → `approveAlreadyFilled($date)`）。ポップアップで選んだかどうかは見ない（手でURLを貼っても承認になる）。別のURLに書き換えて保存したら承認しない。
   - 「却下」「未判定に戻す」は `POST /admin/archives/official-candidates/{candidate}/status`（`OfficialCandidateController::updateStatus()`）。承認はここからは付けられない。
 - 過去分の一覧: `GET /admin/archives/official-candidates`（メニュー「公式編集動画の候補」、`OfficialCandidateController::index()`）。公式編集動画の欄が空で、未判定の候補がある日を新しい順に出す。
   - その日の候補（却下を除く）が、生配信・プレミアでない1本だけの日にだけチェック欄を出す。それ以外は日付から日別編集画面で選ぶ。

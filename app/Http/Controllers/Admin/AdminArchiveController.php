@@ -11,9 +11,11 @@ use App\Models\ArchiveSectionAbsentMember;
 use App\Models\Onedayarchive;
 use App\Models\OfficialVideoCandidate;
 use App\Services\Archive\OfficialCandidateImportService;
+use App\Services\Archive\SpecialSeriesService;
 use App\Models\ArchiveSection;
 use App\Models\Member;
 use App\Models\Game;
+use App\Models\SpecialSeries;
 use App\Rules\OfficialYoutubeChannelUrl;
 use App\Services\GameGenreInferenceService;
 use App\Services\YoutubeMemberArchiveSyncService;
@@ -219,7 +221,10 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
     $officialCandidatesForJs = OfficialVideoCandidate::whereDate('candidate_date', $date)
         ->orderBy('published_at')->get()->map->toView()->values();
 
+    $specialTargetsForJs = $this->specialTargetsForJs($date);
+
     return view('admin.archives.edit', compact(
+        'specialTargetsForJs',
         'date',
         'candidatesForJs',
         'officialCandidatesForJs',
@@ -236,7 +241,7 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
     ]);
 }
 
-    public function update(Request $request, string $date)
+    public function update(Request $request, string $date, SpecialSeriesService $specialSeriesService)
     {
         $validated = $request->validate([
             'official_title' => ['nullable', 'string', 'max:255'],
@@ -257,6 +262,10 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             // 候補ポップアップで「フォームに入れる」を押した候補。保存したときに承認にする（設計書11.2）
             'approved_candidates' => ['nullable', 'array'],
             'approved_candidates.*' => ['integer'],
+            // 候補ポップアップで「入れる枠」に特別回を選んだ分。[入れる先][メンバーID] => 動画URL（設計書11.2）
+            'special_entries' => ['nullable', 'array'],
+            'special_entries.*' => ['array'],
+            'special_entries.*.*' => ['nullable', 'string', 'max:2048'],
             // 公式の候補ポップアップで「これにする」を押した候補（設計書11.9）
             'approved_official_candidate' => ['nullable', 'integer'],
         ]);
@@ -272,6 +281,8 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
                 ]);
             }
         }
+
+        $specialEntries = $this->resolveSpecialEntries($validated['special_entries'] ?? [], $date);
 
         // 人数ルール（1次会はメインメンバー2人以上など）は外した（設計書11.2、2026-12-06）。
         // 候補は人が見て保存するので、ソロ配信が勝手に入ることはない。
@@ -299,6 +310,11 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             );
 
             $this->syncSectionMembers($section, $validated['sections'][$type]['members'] ?? []);
+        }
+
+        foreach ($specialEntries as [$target, $urls]) {
+            $section = $target instanceof SpecialSeries ? $specialSeriesService->sectionFor($target, $date) : $target;
+            $specialSeriesService->addKeepingExisting($section, $urls);
         }
 
         if (!empty($validated['approved_candidates'])) {
@@ -539,6 +555,70 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             'status' => $candidate->status,
             'label' => ArchiveCandidate::STATUS_LABELS[$candidate->status],
         ]);
+    }
+
+    /**
+     * 候補ポップアップの「入れる枠」に出す特別回（設計書11.2）。
+     * その日に登録済みの1日だけの特別回（section-ID）と、日付をまたぐまとめ（series-ID。その日の分がまだ無いものも）。
+     * members は登録済みの人（メンバーID => URLを入れられるか）。
+     */
+    private function specialTargetsForJs(string $date): array
+    {
+        $sections = ArchiveSection::with('members')
+            ->where('section_type', 'special')
+            ->whereHas('onedayarchive', fn ($q) => $q->whereDate('event_date', $date))
+            ->get();
+        $registered = fn (?ArchiveSection $section) => (object) ($section?->members ?? collect())
+            ->mapWithKeys(fn (Member $m) => [$m->id => trim((string) $m->pivot->video_url) === ''
+                && !$m->pivot->no_stream && !$m->pivot->url_expired && !$m->pivot->members_only])
+            ->all();
+
+        $oneDay = $sections->whereNull('special_series_id')
+            ->filter(fn (ArchiveSection $section) => $section->members->isNotEmpty())
+            ->map(fn (ArchiveSection $section) => [
+                'key' => "section-{$section->id}",
+                'label' => '特別回: ' . ($section->tournament_name ?: '名前なし') . '（この日だけ）',
+                'members' => $registered($section),
+            ]);
+        $series = SpecialSeries::orderByDesc('id')->get()
+            ->map(fn (SpecialSeries $s) => [
+                'key' => "series-{$s->id}",
+                'label' => "特別回: {$s->name}",
+                'members' => $registered($sections->firstWhere('special_series_id', $s->id)),
+            ]);
+
+        return $oneDay->values()->concat($series)->all();
+    }
+
+    /**
+     * 送られてきた特別回の分を確かめ、[入れる先, メンバーID => URL] の組にする。1つでもおかしければ何も保存しない。
+     *
+     * @return array<int, array{0: ArchiveSection|SpecialSeries, 1: array<int, ?string>}>
+     */
+    private function resolveSpecialEntries(array $entries, string $date): array
+    {
+        $resolved = [];
+        foreach ($entries as $key => $urls) {
+            $target = null;
+            if (preg_match('/^(section|series)-(\d+)$/', (string) $key, $m)) {
+                $target = $m[1] === 'series'
+                    ? SpecialSeries::find((int) $m[2])
+                    : ArchiveSection::whereKey((int) $m[2])
+                        ->where('section_type', 'special')
+                        ->whereNull('special_series_id')
+                        ->whereHas('onedayarchive', fn ($q) => $q->whereDate('event_date', $date))
+                        ->first();
+            }
+            if (!$target) {
+                throw ValidationException::withMessages(['special_entries' => '選んだ特別回が見つかりません。画面を読み込み直してください。']);
+            }
+            if (Member::whereIn('id', array_keys($urls))->count() !== count($urls)) {
+                throw ValidationException::withMessages(['special_entries' => '特別回に入れるメンバーが見つかりません。画面を読み込み直してください。']);
+            }
+            $resolved[] = [$target, $urls];
+        }
+
+        return $resolved;
     }
 
     /**

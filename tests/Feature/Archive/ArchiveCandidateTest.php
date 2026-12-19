@@ -221,6 +221,122 @@ class ArchiveCandidateTest extends TestCase
         $this->assertSame('https://www.youtube.com/watch?v=keepkeepkee', $section->fresh()->members->firstWhere('id', $candidate->member_id)->pivot->video_url);
     }
 
+    public function test_day_page_can_put_candidates_into_special_series(): void
+    {
+        $this->importSample();
+        $candidate = ArchiveCandidate::where('video_id', '724VyGCdBJ8')->first();
+        [$oshion, $ponzu, $hacchan] = collect(['オシオン', 'ポン酢野郎', 'ハッチャン'])->map(fn ($n) => Member::where('name', $n)->value('id'))->all();
+        $series = \App\Models\SpecialSeries::create(['name' => '練習まとめ', 'game_genre' => '']);
+        $key = "series-{$series->id}";
+        $this->get(route('admin.archives.edit', ['date' => self::DATE]))->assertOk()->assertSee($key, false);
+
+        $save = fn (array $entries) => $this->post(route('admin.archives.update', ['date' => self::DATE]), [
+            'sections' => ['primary' => ['members' => [$hacchan => ['selected' => '1', 'video_url' => '']]]],
+            'special_entries' => $entries,
+            'approved_candidates' => [$candidate->id],
+        ]);
+
+        // 入れる先がおかしいときは、何も保存しない
+        foreach (['series-999', 'section-999', 'primary'] as $bad) {
+            $save([$bad => [$oshion => '']])->assertSessionHasErrors('special_entries');
+        }
+        $save([$key => [9999 => '']])->assertSessionHasErrors('special_entries');
+        $this->assertSame(ArchiveCandidate::STATUS_PENDING, $candidate->fresh()->status);
+        $this->assertSame(0, \App\Models\ArchiveSection::count());
+
+        // その日の区切りを作って足す。1次会はそのまま
+        $save([$key => [$candidate->member_id => $candidate->video_url, $oshion => '', $ponzu => '']])->assertSessionHasNoErrors();
+        $section = $series->sections()->sole();
+        $this->assertSame(self::DATE, \Carbon\Carbon::parse($section->onedayarchive->event_date)->toDateString());
+        $this->assertSame('練習まとめ', $section->tournament_name);
+        $this->assertCount(3, $section->members);
+        $this->assertSame($candidate->video_url, $section->members->firstWhere('id', $candidate->member_id)->pivot->video_url);
+        $this->assertNull($section->members->firstWhere('id', $oshion)->pivot->video_url);
+        $this->assertSame(ArchiveCandidate::STATUS_APPROVED, $candidate->fresh()->status);
+        $this->assertSame([$hacchan], $section->onedayarchive->sections()->where('section_type', 'primary')->first()->members->pluck('id')->all());
+
+        // 登録済みの人: 入力済みのURLと印は変えず、空のURLだけ入れる
+        $section->members()->updateExistingPivot($ponzu, ['no_stream' => true]);
+        $new = 'https://www.youtube.com/watch?v=newnewnewne';
+        $save([$key => [$candidate->member_id => $new, $oshion => $new, $ponzu => $new]])->assertSessionHasNoErrors();
+        $pivots = $series->sections()->sole()->members->keyBy('id')->map->pivot;
+        $this->assertSame($candidate->video_url, $pivots[$candidate->member_id]->video_url);
+        $this->assertSame($new, $pivots[$oshion]->video_url);
+        $this->assertNull($pivots[$ponzu]->video_url);
+        $this->assertTrue((bool) $pivots[$ponzu]->no_stream);
+    }
+
+    public function test_day_page_can_put_candidates_into_one_day_special_of_the_same_day_only(): void
+    {
+        $member = Member::where('name', 'オシオン')->first();
+        $make = function (string $date) {
+            $archive = \App\Models\Onedayarchive::create(['event_date' => $date, 'official_title' => '', 'official_video_url' => '', 'thumbnail_url' => '', 'description' => '']);
+            $section = \App\Models\ArchiveSection::create(['onedayarchive_id' => $archive->id, 'section_type' => 'special', 'section_title' => '特別回', 'game_genre' => '', 'tournament_name' => '大会']);
+            $section->members()->attach(Member::where('name', 'ハッチャン')->value('id'));
+
+            return $section;
+        };
+        $same = $make(self::DATE);
+        $otherDay = $make('2026-12-04');
+        $this->get(route('admin.archives.edit', ['date' => self::DATE]))
+            ->assertSee("section-{$same->id}", false)->assertDontSee("section-{$otherDay->id}", false);
+
+        $save = fn ($section) => $this->post(route('admin.archives.update', ['date' => self::DATE]), ['special_entries' => ["section-{$section->id}" => [$member->id => '']]]);
+        $save($otherDay)->assertSessionHasErrors('special_entries');
+        $save($same)->assertSessionHasNoErrors();
+        $this->assertCount(2, $same->fresh()->members);
+        $this->assertCount(1, $otherDay->fresh()->members);
+    }
+
+    public function test_approving_several_candidates_fills_empty_url_even_after_one_already_filled(): void
+    {
+        $this->importSample();
+        $filled = ArchiveCandidate::where('video_id', '724VyGCdBJ8')->first();
+        $empty = ArchiveCandidate::where('video_id', 'bbbbbbbbbbb')->first();
+        $this->assertLessThan($empty->id, $filled->id);
+        $ids = Member::whereIn('name', ['ポン酢野郎', 'ハッチャン'])->pluck('id')->push($filled->member_id, $empty->member_id);
+        $this->post(route('admin.archives.special.store'), [
+            'event_date' => self::DATE,
+            'members' => $ids->mapWithKeys(fn ($id) => [$id => ['selected' => '1', 'video_url' => $id === $filled->member_id ? $filled->video_url : '']])->all(),
+        ])->assertSessionHasNoErrors();
+
+        // 1件目の本人はURL入力済み。そこで止まらず、2件目の本人のURLを入れる
+        $this->post(route('admin.archives.special.store'), [
+            'event_date' => self::DATE,
+            'approved_candidates' => [$filled->id, $empty->id],
+        ])->assertSessionHasNoErrors();
+
+        $section = \App\Models\ArchiveSection::where('section_type', 'special')->first();
+        $this->assertSame($empty->video_url, $section->members->firstWhere('id', $empty->member_id)->pivot->video_url);
+    }
+
+    public function test_saving_a_special_approves_only_candidates_whose_url_was_saved(): void
+    {
+        $this->importSample();
+        $candidate = ArchiveCandidate::where('video_id', '724VyGCdBJ8')->first();
+        $ids = Member::whereIn('name', ['ポン酢野郎', 'ハッチャン'])->pluck('id')->push($candidate->member_id);
+        $this->post(route('admin.archives.special.store'), [
+            'event_date' => self::DATE,
+            'members' => $ids->mapWithKeys(fn ($id) => [$id => ['selected' => '1', 'video_url' => '']])->all(),
+        ])->assertSessionHasNoErrors();
+        $section = \App\Models\ArchiveSection::where('section_type', 'special')->first();
+        $save = fn (array $data) => $this->post(route('admin.archives.special.update', ['section' => $section->id]), [
+            'members' => [$candidate->member_id => $data],
+            'approved_candidates' => [$candidate->id],
+        ])->assertSessionHasNoErrors();
+
+        // 入れたあとに消した・別のURLに書き換えた・印を付けたときは承認しない
+        foreach ([['video_url' => ''], ['video_url' => 'https://www.youtube.com/watch?v=keepkeepkee'], ['no_stream' => '1']] as $data) {
+            $save($data);
+            $this->assertSame(ArchiveCandidate::STATUS_PENDING, $candidate->fresh()->status);
+        }
+
+        $save(['video_url' => $candidate->video_url]);
+        $this->assertSame(ArchiveCandidate::STATUS_APPROVED, $candidate->fresh()->status);
+        $this->assertNotNull($candidate->fresh()->decided_at);
+        $this->assertSame($candidate->video_url, $section->fresh()->members->firstWhere('id', $candidate->member_id)->pivot->video_url);
+    }
+
     public function test_registering_a_special_that_fails_does_not_approve(): void
     {
         $this->importSample();

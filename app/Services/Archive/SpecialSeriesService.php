@@ -195,7 +195,37 @@ class SpecialSeriesService
             ->first();
     }
 
-    private function sectionFor(SpecialSeries $series, string $date): ArchiveSection
+    /**
+     * 特別回の区切りに参加者を足す。登録済みの人は、URLが空（印も無い）のときだけURLを入れ、ほかは変えない（設計書11.2）。
+     *
+     * @param  array<int, ?string>  $urls  メンバーID => 動画URL（無ければ null）
+     */
+    public function addKeepingExisting(ArchiveSection $section, array $urls): void
+    {
+        $existing = $section->members()->get()->keyBy('id');
+
+        foreach ($urls as $memberId => $url) {
+            $url = trim((string) $url);
+            $pivot = $existing->get($memberId)?->pivot;
+
+            if (!$pivot) {
+                $section->members()->attach($memberId, ['video_url' => $url !== '' ? $url : null]);
+                continue;
+            }
+
+            $isEmpty = trim((string) $pivot->video_url) === '' && !$pivot->no_stream && !$pivot->url_expired && !$pivot->members_only;
+            if ($url !== '' && $isEmpty) {
+                $section->members()->updateExistingPivot($memberId, [
+                    'video_url' => $url,
+                    'needs_review' => false,
+                    'review_reason' => null,
+                ]);
+            }
+        }
+    }
+
+    /** まとめの、その日の区切り。無ければ作る */
+    public function sectionFor(SpecialSeries $series, string $date): ArchiveSection
     {
         $archive = Onedayarchive::whereDate('event_date', $date)->first()
             ?? Onedayarchive::create([
