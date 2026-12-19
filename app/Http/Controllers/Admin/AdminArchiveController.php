@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ComputeArchiveParticipantsJob;
 use App\Jobs\ExtractParticipantsFromVideoJob;
 use App\Models\ArchiveCandidate;
+use App\Services\Archive\CandidateAutofill;
 use App\Services\Archive\CandidatePresenter;
 use App\Models\ArchiveSectionAbsentMember;
 use App\Models\Onedayarchive;
@@ -217,6 +218,8 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
     });
 
     $candidatesForJs = $this->candidatesForJs($date);
+    // 開いた時点で「フォームに入れた」状態にしておく確かな候補（設計書11.17）。保存するまでDBは変えない
+    $autofillCandidatesForJs = app(CandidateAutofill::class)->forDate($date);
     // 公式編集動画の候補（設計書11.9）。その日に投稿された公式チャンネルの動画
     $officialCandidatesForJs = OfficialVideoCandidate::whereDate('candidate_date', $date)
         ->orderBy('published_at')->get()->map->toView()->values();
@@ -227,6 +230,7 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         'specialTargetsForJs',
         'date',
         'candidatesForJs',
+        'autofillCandidatesForJs',
         'officialCandidatesForJs',
         'archive',
         'sectionsByType',

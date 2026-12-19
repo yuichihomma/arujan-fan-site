@@ -65,6 +65,11 @@
   - 「フォームに入れる」で「特別回に入れる分」の欄に並べ、`special_entries[入れる先][メンバーID]=URL` で送る（`edit.blade.php` の `putSpecial()`・`renderSpecialEntries()`）。登録済みの人は、URLが空（印も無い）で候補の本人のときだけ並べる。本人を外すと、ほかの枠に入れていなければ承認の印も消す。
   - 保存時は `resolveSpecialEntries()` で入れる先（1日だけの特別回は同じ日付のものだけ）とメンバーを確かめ、おかしければ何も保存しない。まとめのその日の区切りが無ければ作る。足すのは `SpecialSeriesService::addKeepingExisting()` で、入力済みのURLと印は変えない。YouTube APIは呼ばない。
 - **承認になるのは「保存する」を押したときだけ**。`update()` で、送られてきた `approved_candidates` のうち同じ日付の候補を `approved` にする（`AdminArchiveController.php:263, 320`）。保存しなければ承認にならない。
+- **開いた時点でフォームに入れておく候補**（2026-12-19から、設計書11.17）。選ぶのは `app/Services/Archive/CandidateAutofill.php:25` の `forDate()`（`AdminArchiveController.php:222` で呼ぶ）。DBは変えない。
+  - 条件: 未判定・判定案が「アルジャン」・タイトルに「アルジャン」（`CandidateAutofill.php:52`）、推定枠が `pre`〜`fourth` でその日・その枠の区切りがDBにある、本人がその区切りに未登録（`CandidateAutofill.php:58`）。同じ区切り・同じ本人の却下以外の候補が2件以上なら入れない（`CandidateAutofill.php:47`）。
+  - 画面では、ポップアップの「フォームに入れる」と同じく `addMembers` で本人とURLだけを参加者欄に足し、`approved_candidates[]` も足す（`edit.blade.php:1060`）。推定参加者は入れない。
+  - 自動の行は黄色で「自動で入れた候補（未保存）」と出し、「削除」の代わりに「外す」を出す（`edit.blade.php:384`）。「外す」は画面から消して承認の印も消すだけで、サーバには送らない（`edit.blade.php:488, 1070`）。上部に件数のお知らせを出す（`edit.blade.php:40`）。
+  - 承認・登録になるのは、ほかの候補と同じく「保存する」を押したとき。
 - 保存時の人数ルール（1次会はメインメンバー2人以上など）は2026-12-06に外した（[02-archive-calendar.md](02-archive-calendar.md) 6章）。候補から入れた参加者は、誰でも何人でも保存できる。
 
 ## 特別回の管理画面（`/admin/archives/special`）

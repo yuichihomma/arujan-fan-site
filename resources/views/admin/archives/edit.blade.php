@@ -36,6 +36,9 @@
 
     <div id="compute-participants-message" class="mb-6 hidden rounded-xl border px-4 py-3 text-sm font-bold"></div>
 
+    {{-- 開いた時点でフォームに入れておいた確かな候補（設計書11.17）。保存するまでDBは変わらない --}}
+    <div id="autofill-banner" style="display: none" class="mb-6 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800"></div>
+
     @if(session('success') === '更新しました。')
         <div id="save-success-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
             <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
@@ -304,6 +307,7 @@
         'registeredGameNames' => $registeredGameNamesForJs,
         'registerGameUrl' => route('admin.games.store'),
         'candidates' => $candidatesForJs,
+        'autofill' => $autofillCandidatesForJs,
         'sectionLabels' => $sectionConfigs,
         'specialTargets' => $specialTargetsForJs,
         'candidateStatusUrlTemplate' => route('admin.archives.candidates.status', ['date' => $date, 'candidate' => '__ID__']),
@@ -319,6 +323,7 @@
 document.addEventListener('DOMContentLoaded', function () {
     const archiveMemberData = JSON.parse(document.getElementById('archive-member-data').textContent);
     const allMembers = archiveMemberData.allMembers;
+    const escapeHtml = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
     function setupMemberSelector(config) {
         const searchInput = document.getElementById(config.searchId);
@@ -370,7 +375,15 @@ document.addEventListener('DOMContentLoaded', function () {
         function renderSelectedMembers() {
             const membersArray = Object.values(selectedMembers);
 
-            tagsBox.innerHTML = membersArray.map(member => `
+            tagsBox.innerHTML = membersArray.map(member => member.auto_candidate_id ? `
+                <div class="flex items-center justify-between rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm">
+                    <span>
+                        ${member.name}
+                        <span class="mt-0.5 block text-xs font-bold text-amber-700">自動で入れた候補（未保存）</span>
+                    </span>
+                    <button type="button" class="remove-auto-member text-red-500" data-id="${member.id}">外す</button>
+                </div>
+            ` : `
                 <div class="flex items-center justify-between rounded-lg border border-gray-300 px-3 py-2 text-sm">
                     <span>
                         ${member.name}
@@ -392,7 +405,7 @@ document.addEventListener('DOMContentLoaded', function () {
             `).join('');
 
             urlInputsBox.innerHTML = membersArray.map(member => `
-                <div class="member-url-row" data-id="${member.id}">
+                <div class="member-url-row ${member.auto_candidate_id ? 'rounded-lg bg-amber-50 p-2' : ''}" data-id="${member.id}">
                     <label class="mb-1 block text-sm font-medium text-gray-700">
                         ${member.name} の動画URL
                     </label>
@@ -440,6 +453,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <input type="hidden" name="${config.inputName}[${member.id}][no_stream]" value="${member.no_stream ? '1' : '0'}">
                     <input type="hidden" name="${config.inputName}[${member.id}][url_expired]" value="${member.url_expired ? '1' : '0'}">
                     <input type="hidden" name="${config.inputName}[${member.id}][members_only]" value="${member.members_only ? '1' : '0'}">
+                    ${member.auto_candidate_id ? `<span class="mt-1 block truncate text-xs text-amber-700">自動: ${escapeHtml(member.auto_title)}</span>` : ''}
                     ${member.needs_review ? `
                         <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
                             ⚠ URL要確認: ${member.review_reason ?? ''}
@@ -470,6 +484,17 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         tagsBox.addEventListener('click', function (e) {
+            // 自動で入れた候補（設計書11.17）はまだ保存していないので、画面から外すだけ。承認もやめる
+            const removeAutoButton = e.target.closest('.remove-auto-member');
+            if (removeAutoButton) {
+                const member = selectedMembers[removeAutoButton.dataset.id];
+                if (!member) return;
+                delete selectedMembers[removeAutoButton.dataset.id];
+                renderSelectedMembers();
+                document.dispatchEvent(new CustomEvent('autofill-removed', { detail: { candidateId: member.auto_candidate_id } }));
+                return;
+            }
+
             const removeButton = e.target.closest('.remove-member');
 
             if (removeButton) {
@@ -631,6 +656,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 if (!existing) {
                     selectedMembers[member.id] = { id: String(member.id), name: member.name, video_url: member.video_url || '', reason: member.reason || '' };
+                    if (member.auto_candidate_id) {
+                        selectedMembers[member.id].auto_candidate_id = member.auto_candidate_id;
+                        selectedMembers[member.id].auto_title = member.auto_title || '';
+                    }
                 } else if (!existing.video_url && member.video_url) {
                     existing.video_url = member.video_url;
                     existing.reason = member.reason || existing.reason;
@@ -1019,6 +1048,32 @@ document.addEventListener('DOMContentLoaded', function () {
         onChange: () => refreshButton(openGroup),
     });
     if (!popup) return;
+
+    // ---- 開いた時点でフォームに入れておく確かな候補（設計書11.17） ----
+    // ポップアップの「フォームに入れる」と同じく、参加者欄に入れて「保存する」で承認にする。本人とURLだけ入れる
+    const autofilled = new Set();
+    const banner = document.getElementById('autofill-banner');
+    function refreshBanner() {
+        banner.style.display = autofilled.size ? '' : 'none';
+        banner.textContent = `自動で入れた候補 ${autofilled.size}件（黄色の行）。確認して、違うものは「外す」を押してから「保存する」を押してください。保存するまで登録されません。`;
+    }
+    Object.entries(data.autofill || {}).forEach(([type, items]) => {
+        const controller = window.archiveSectionControllers?.[type];
+        if (!controller) return;
+        items.forEach(item => {
+            (putTargets[item.candidate_id] ??= new Set()).add(type);
+            approve(item.candidate_id);
+            autofilled.add(item.candidate_id);
+            controller.addMembers([{ id: item.id, name: item.name, video_url: item.video_url, auto_candidate_id: item.candidate_id, auto_title: item.title }]);
+        });
+    });
+    document.addEventListener('autofill-removed', e => {
+        const id = e.detail.candidateId;
+        autofilled.delete(id);
+        approvedInputs.querySelector(`input[value="${id}"]`)?.remove();
+        refreshBanner();
+    });
+    refreshBanner();
 
     document.querySelectorAll('.candidate-open-btn').forEach(button => {
         button.addEventListener('click', () => {
