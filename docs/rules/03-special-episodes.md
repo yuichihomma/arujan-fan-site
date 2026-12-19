@@ -41,7 +41,7 @@
 
 ## 5. 未入力メンバーのURL探索（`fillMissingUrls()`, `324-356`）
 
-参加者として選択済みで `video_url` が空で、印（上の「参加者の印」）の無いメンバーについて、`ParticipantComputationService::findMemberVideoForDate()` で本人の配信をその日（当日0:00〜翌9:00）の範囲から探す。タイトルか概要欄に**「アルジャン」を含む本人の配信がちょうど1件だけ**見つかれば、そのURLを `needs_review = false` で保存する（`findSingleMemberVideoForDay()`, `app/Services/Archive/ParticipantComputationService.php:558`。`fetchCandidates()` を `$requireArujanTag = true` で呼ぶ）。タグなしの配信は数えない。Webリクエスト内で同期実行される（ジョブ化されていない）。
+参加者として選択済みで `video_url` が空で、印（上の「参加者の印」）の無いメンバーについて、`ParticipantComputationService::findMemberVideoForDate()` で本人の配信をその日（当日0:00〜翌9:00）の範囲から探す。タイトルか概要欄に**「アルジャン」を含む本人の配信がちょうど1件だけ**見つかれば、そのURLを `needs_review = false` で保存する（`findSingleMemberVideoForDay()`, `app/Services/Archive/ParticipantComputationService.php:558`。`fetchCandidates()` を `$requireArujanTag = true` で呼ぶ）。タグなしの配信は数えない。数える前に、同じ動画（配信サービス＋動画ID、`videoKey()`, `ParticipantComputationService.php:595`）の重なりを除く（2026-12-19から、設計書11.16。`findMemberVideoInWindow()`, `:458` も同じ）。Webリクエスト内で同期実行される（ジョブ化されていない）。人数が多いと1分を超えて画面だけ504になるが、サーバでは最後まで動いて保存される（設計書 未決 #14）。
 
 同じ `findSingleMemberVideoForDay()` は、特別回の「この動画から参加者を抽出する」でも使われる。ゲームジャンルが未入力、またはジャンル一致で確定できなかった候補に対する最後の裏付け手段で、条件は上と同じ（タグ付き配信がちょうど1件）。タグを必須にしているのは、概要欄に名前が載っているだけの人の、同じ日の無関係なソロ配信を裏付けと誤認しないため。
 

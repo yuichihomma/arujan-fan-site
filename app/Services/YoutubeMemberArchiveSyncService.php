@@ -966,14 +966,19 @@ class YoutubeMemberArchiveSyncService
 
             $data = $this->fetchYoutubeApi('playlistItems', $params);
 
+            // 読み進めている途中で新しい動画が上がるとページの境目がずれ、同じ動画をもう一度読むことがある。
+            // 2回入ると「1件だけ」の確認で弾かれるので、すでにある動画IDは足さない（設計書11.16）。
+            $knownIds = $state['items']->pluck('video_id')->flip();
+
             foreach (data_get($data, 'items', []) as $item) {
                 $videoId = data_get($item, 'contentDetails.videoId');
                 $publishedAt = data_get($item, 'contentDetails.videoPublishedAt')
                     ?: data_get($item, 'snippet.publishedAt');
 
-                if (!$videoId || !$publishedAt) {
+                if (!$videoId || !$publishedAt || $knownIds->has($videoId)) {
                     continue;
                 }
+                $knownIds->put($videoId, true);
 
                 // Carbonオブジェクトではなくunixタイムスタンプ(int)で保持する。backfillバッチで
                 // 何千件分も長期間メモリに溜め込むため、Carbonオブジェクトの分だけでもメモリを節約する。
@@ -1006,7 +1011,8 @@ class YoutubeMemberArchiveSyncService
 
         if (is_array($cached) && isset($cached['items'])) {
             return [
-                'items' => collect($cached['items']),
+                // 重複を除く前に取っておいた分にも、同じ動画が2回入っていることがある（設計書11.16）
+                'items' => collect($cached['items'])->unique('video_id')->values(),
                 'pageToken' => $cached['pageToken'] ?? null,
                 'exhausted' => $cached['exhausted'] ?? false,
             ];

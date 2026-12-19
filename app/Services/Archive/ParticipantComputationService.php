@@ -487,7 +487,7 @@ class ParticipantComputationService
                     : $start;
 
                 return SectionTimeWindows::overlapsWindow($sectionType, $from, $start, $end);
-            })->values();
+            })->unique(fn (array $video) => self::videoKey($video))->values(); // 同じ動画を2件と数えない（設計書11.16）
 
             // 複数チャンネルの候補が重なった場合は、最優先チャンネル
             // （アルジャン配信専用チャンネル > メイン > other_urlサブ）の候補だけに絞る。
@@ -576,6 +576,9 @@ class ParticipantComputationService
             }
         }
 
+        // 同じ動画を2件と数えない（設計書11.16）
+        $videos = $videos->unique(fn (array $video) => self::videoKey($video))->values();
+
         // 複数チャンネルの候補が重なった場合は、最優先チャンネルの候補だけに絞る
         // （findMemberVideoInWindowと同じ考え方）。
         if ($videos->count() > 1) {
@@ -586,6 +589,12 @@ class ParticipantComputationService
         }
 
         return $videos->count() === 1 ? $videos->first() : null;
+    }
+
+    /** 重複を見るための鍵。配信サービスが違えば同じIDでも別の動画として扱う */
+    private static function videoKey(array $video): string
+    {
+        return ($video['platform'] ?? '') . ':' . ($video['video_id'] ?? $video['url'] ?? json_encode($video));
     }
 
     /**
