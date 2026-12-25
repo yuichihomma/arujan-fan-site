@@ -45,7 +45,7 @@
 ## 4. ゲームジャンル
 
 - `Game`（`app/Models/Game.php`）: `name` のみの単純なマスタ。`GameSeeder` で投入。
-- `GameGenreInferenceService`（`app/Services/GameGenreInferenceService.php`）: 動画のタイトル・概要欄（定型文除去後）・タグを対象に、`Game.name` と18タイトル分のエイリアス（`78-97`、例: Among Us/VALORANT/Apex/Minecraft 等の日本語表記ゆれ）にスコアを付けてマッチング。
+- `GameGenreInferenceService`（`app/Services/GameGenreInferenceService.php`）: 動画のタイトル・概要欄（定型文除去後）・タグを対象に、`Game.name` と18タイトル分のエイリアス（`125-144`、例: Among Us/VALORANT/Apex/Minecraft 等の日本語表記ゆれ）にスコアを付けてマッチング。
   - タイトル一致 +100 / タグ一致 +70 / 概要欄一致 +25（ただし **Among Usの概要欄一致だけ +5** — 定型文による誤検出を避けるための特別扱い、`65行目`）。
   - キーワードは長い順に評価（`uasort`, `100行目`）し、「マリオカート」等の短い部分一致による衝突を防ぐ。
   - 最高スコアのジャンルを採用（同点時は配列順に依存、明確な優先順位はない）。

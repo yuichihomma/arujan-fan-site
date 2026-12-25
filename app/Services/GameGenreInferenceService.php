@@ -7,6 +7,8 @@ use App\Services\Archive\DescriptionBoilerplateStripper;
 
 class GameGenreInferenceService
 {
+    private ?array $gameKeywords = null;
+
     public function inferFromVideos(iterable $videos): ?string
     {
         $scores = [];
@@ -41,6 +43,39 @@ class GameGenreInferenceService
         arsort($scores);
 
         return array_key_first($scores);
+    }
+
+    /**
+     * タイトルに書かれているゲームが1つだけのとき、そのゲーム。無いとき・2つ以上あるときは null（設計書11.18）。
+     * 「Among Us 3D」に「Among Us」が当たるように、長い名前の一部として当たっただけのゲームは数えない。
+     */
+    public function singleGameInTitle(string $title): ?string
+    {
+        $title = mb_strtolower($title);
+
+        $hits = [];
+        foreach ($this->gameKeywords() as $gameName => $keywords) {
+            foreach ($keywords as $keyword) {
+                $keyword = mb_strtolower($keyword);
+                if ($keyword !== '' && str_contains($title, $keyword)) {
+                    $hits[$gameName][] = $keyword;
+                }
+            }
+        }
+
+        $games = array_filter($hits, function (array $keywords, string $gameName) use ($hits) {
+            $others = array_merge([], ...array_values(array_diff_key($hits, [$gameName => true])));
+            foreach ($keywords as $keyword) {
+                $insideLonger = array_filter($others, fn (string $other) => $other !== $keyword && str_contains($other, $keyword));
+                if (!$insideLonger) {
+                    return true;
+                }
+            }
+
+            return false;
+        }, ARRAY_FILTER_USE_BOTH);
+
+        return count($games) === 1 ? (string) array_key_first($games) : null;
     }
 
     private function addScores(array &$scores, string $title, string $description, array $tags): void
@@ -78,10 +113,8 @@ class GameGenreInferenceService
 
     private function gameKeywords(): array
     {
-        static $keywords = null;
-
-        if ($keywords !== null) {
-            return $keywords;
+        if ($this->gameKeywords !== null) {
+            return $this->gameKeywords;
         }
 
         $keywords = Game::query()
@@ -119,6 +152,6 @@ class GameGenreInferenceService
 
         uasort($keywords, fn (array $a, array $b) => max(array_map('mb_strlen', $b)) <=> max(array_map('mb_strlen', $a)));
 
-        return $keywords;
+        return $this->gameKeywords = $keywords;
     }
 }

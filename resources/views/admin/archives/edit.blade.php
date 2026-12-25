@@ -308,6 +308,7 @@
         'registerGameUrl' => route('admin.games.store'),
         'candidates' => $candidatesForJs,
         'autofill' => $autofillCandidatesForJs,
+        'autofillGames' => (object) $autofillGamesForJs,
         'sectionLabels' => $sectionConfigs,
         'specialTargets' => $specialTargetsForJs,
         'candidateStatusUrlTemplate' => route('admin.archives.candidates.status', ['date' => $date, 'candidate' => '__ID__']),
@@ -1067,9 +1068,37 @@ document.addEventListener('DOMContentLoaded', function () {
             controller.addMembers([{ id: item.id, name: item.name, video_url: item.video_url, auto_candidate_id: item.candidate_id, auto_title: item.title }]);
         });
     });
+
+    // ---- 入れた候補のタイトルから推定したゲーム（設計書11.18） ----
+    // 空の欄にだけ入れ、人が欄を変えたら印を消す。印が付いたまま、その枠の自動の行が全部外されたら、欄も空に戻す
+    const autofilledGames = {};
+    Object.entries(data.autofillGames || {}).forEach(([type, name]) => {
+        const input = document.querySelector(`input[name="sections[${type}][genre]"]`);
+        if (!input || input.value.trim()) return;
+        const marks = ['border-amber-400', 'bg-amber-50'];
+        const note = document.createElement('p');
+        note.className = 'mt-1 text-xs font-bold text-amber-700';
+        note.textContent = 'タイトルから推定（未保存）';
+        input.value = name;
+        input.dispatchEvent(new Event('blur')); // ゲーム欄の確認（未登録の印など）を走らせる（設計書11.6）
+        input.classList.add(...marks);
+        input.closest('.game-picker').after(note);
+        const unmark = () => {
+            input.classList.remove(...marks);
+            note.remove();
+            delete autofilledGames[type];
+        };
+        input.addEventListener('input', unmark);
+        input.addEventListener('change', unmark);
+        autofilledGames[type] = () => { input.value = ''; unmark(); };
+    });
+
     document.addEventListener('autofill-removed', e => {
         const id = e.detail.candidateId;
         autofilled.delete(id);
+        Object.entries(data.autofill || {}).forEach(([type, items]) => {
+            if (!items.some(item => autofilled.has(item.candidate_id))) autofilledGames[type]?.();
+        });
         approvedInputs.querySelector(`input[value="${id}"]`)?.remove();
         refreshBanner();
     });

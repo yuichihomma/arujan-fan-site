@@ -219,7 +219,10 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
 
     $candidatesForJs = $this->candidatesForJs($date);
     // 開いた時点で「フォームに入れた」状態にしておく確かな候補（設計書11.17）。保存するまでDBは変えない
-    $autofillCandidatesForJs = app(CandidateAutofill::class)->forDate($date);
+    $candidateAutofill = app(CandidateAutofill::class);
+    $autofillCandidatesForJs = $candidateAutofill->forDate($date);
+    // その候補のタイトルから推定したゲーム（設計書11.18）。保存でエラーになって戻ったときは、人が空にした欄に入れ直さない
+    $autofillGamesForJs = session()->hasOldInput() ? [] : $candidateAutofill->gamesFor($autofillCandidatesForJs);
     // 公式編集動画の候補（設計書11.9）。その日に投稿された公式チャンネルの動画
     $officialCandidatesForJs = OfficialVideoCandidate::whereDate('candidate_date', $date)
         ->orderBy('published_at')->get()->map->toView()->values();
@@ -231,6 +234,7 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         'date',
         'candidatesForJs',
         'autofillCandidatesForJs',
+        'autofillGamesForJs',
         'officialCandidatesForJs',
         'archive',
         'sectionsByType',
