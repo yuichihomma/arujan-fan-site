@@ -17,25 +17,38 @@ use Illuminate\Validation\ValidationException;
  * - 配信日は、行に日付があればそれを使い、空ならYouTubeの動画の配信開始日時から決める
  *   （videos.list。search.list は使わない）。9:00より前に始まった配信はその前の日とする（通常の区切りと同じ数え方）。
  * - まとめの区切りの大会名・ゲームは、まとめの名前・ゲームと同じにする。
+ * - 企画名（設計書11.23）を付けると、同じ日でも企画ごとに区切りを分ける。企画名のある区切りのゲームは、まとめとは別に持つ。
  */
 class SpecialSeriesService
 {
     /** この時刻より前に始まった配信は、前の日の開催とみなす（当日0:00〜翌9:00がその日） */
     private const DAY_BOUNDARY_HOUR = 9;
 
+    /** 参加者の印（設計書11.13）。印を付けた人のURLは空にする */
+    public const MARKS = ['no_stream', 'url_expired', 'members_only'];
+
     public function __construct(private YoutubeMemberArchiveSyncService $youtube)
     {
     }
 
     /**
-     * 「メンバー＋動画URL＋日付（空なら自動）」の行を、配信日ごとの区切りに登録する。
+     * 「メンバー＋動画URL＋印＋日付（空なら自動）」の行を、配信日ごとの区切りに登録する。
+     * 企画名があれば、その企画の区切りに全員を同じ日で入れる（設計書11.23）。ゲームは、企画を新しく作るときだけ使う。
      *
-     * @param  array<int, array{member_id: int, video_url: ?string, date: ?string}>  $rows
+     * @param  array<int, array{member_id: int, video_url: ?string, date: ?string, mark?: ?string}>  $rows
      * @return array<string, int> 日付 => その日に登録した人数
      */
-    public function addEntries(SpecialSeries $series, array $rows): array
+    public function addEntries(SpecialSeries $series, array $rows, ?string $program = null, string $programGame = ''): array
     {
+        $program = ArchiveSection::normalizeProgramName($program);
+        // 印を付けた人のURLは空にする
+        $rows = array_map(fn (array $row) => empty($row['mark']) ? $row : ['video_url' => null] + $row, $rows);
         $dates = $this->resolveDates(array_map(fn (array $row) => $row['video_url'] ?? null, $rows));
+
+        if ($program !== null) {
+            $date = $this->programDate($series, $program, $rows, $dates);
+            $rows = array_map(fn (array $row) => ['date' => $date] + $row, $rows);
+        }
 
         $errors = [];
         foreach ($rows as $i => $row) {
@@ -48,13 +61,14 @@ class SpecialSeriesService
         }
 
         $added = [];
-        DB::transaction(function () use ($series, $rows, $dates, &$added) {
+        DB::transaction(function () use ($series, $rows, $dates, $program, $programGame, &$added) {
             foreach ($rows as $i => $row) {
                 $date = !empty($row['date']) ? Carbon::parse($row['date'])->toDateString() : $dates[$i];
-                $section = $this->sectionFor($series, $date);
+                $section = $this->sectionFor($series, $date, $program, $programGame);
                 $section->members()->syncWithoutDetaching([
                     $row['member_id'] => [
                         'video_url' => ($row['video_url'] ?? '') !== '' ? $row['video_url'] : null,
+                        ...collect(self::MARKS)->mapWithKeys(fn (string $mark) => [$mark => ($row['mark'] ?? null) === $mark]),
                         'needs_review' => false,
                         'review_reason' => null,
                     ],
@@ -66,6 +80,63 @@ class SpecialSeriesService
         ksort($added);
 
         return $added;
+    }
+
+    /**
+     * 企画の配信日。入れた日付 → 登録済みの企画の日 → 企画の動画のうち一番早い配信日、の順に決める。
+     *
+     * @param  array<int, array{member_id: int, date: ?string}>  $rows
+     * @param  array<int, string>  $videoDates  resolveDates の結果
+     */
+    private function programDate(SpecialSeries $series, string $program, array $rows, array $videoDates): string
+    {
+        $fail = fn (string $message) => throw ValidationException::withMessages(['program_name' => "企画「{$program}」: {$message}"]);
+
+        // 1つの企画には1人1本。2行あると、あとの行で上書きされて動画が消えてしまう
+        if (count(array_unique(array_column($rows, 'member_id'))) !== count($rows)) {
+            $fail('同じメンバーの行が2つ以上あります。1つの企画に入れられる動画は、1人1本です。');
+        }
+
+        $entered = collect($rows)->pluck('date')->filter()
+            ->map(fn (string $date) => Carbon::parse($date)->toDateString())->unique();
+        if ($entered->count() > 1) {
+            $fail('配信日が2つ以上あります。企画の参加者は、全員同じ日に入れてください。');
+        }
+        if ($entered->isNotEmpty()) {
+            return $entered->first();
+        }
+
+        $registered = $series->sections()->with('onedayarchive')->get()
+            ->filter(fn (ArchiveSection $section) => $section->programName() === $program)
+            ->map(fn (ArchiveSection $section) => Carbon::parse($section->onedayarchive->event_date)->toDateString())
+            ->unique();
+        if ($registered->count() === 1) {
+            return $registered->first();
+        }
+
+        return $videoDates ? min($videoDates) : $fail('配信日が分かりませんでした。どれか1行に配信日を入れてください。');
+    }
+
+    /**
+     * 企画名とゲームを直す（設計書11.23）。企画名を空にすると、企画名の無い区切りに戻し、ゲームはまとめと同じにする。
+     */
+    public function updateProgram(ArchiveSection $section, ?string $program, string $game): void
+    {
+        $program = ArchiveSection::normalizeProgramName($program);
+        $series = $section->specialSeries;
+        $date = Carbon::parse($section->onedayarchive->event_date)->toDateString();
+
+        $same = $this->findSection($series, $date, $program);
+        if ($same && $same->id !== $section->id) {
+            throw ValidationException::withMessages(['program_name' => $program === null
+                ? 'この日には、企画名の無い区切りがすでにあります。企画名を入れてください。'
+                : "この日には、企画「{$program}」がすでにあります。"]);
+        }
+
+        $section->update([
+            'section_title' => $program ?? ArchiveSection::SPECIAL_TITLE,
+            'game_genre' => $program === null ? $series->game_genre : $game,
+        ]);
     }
 
     /**
@@ -121,13 +192,15 @@ class SpecialSeriesService
     }
 
     /**
-     * まとめの名前・ゲームを変え、全部の日の区切りに反映する。
+     * まとめの名前・ゲームを変え、全部の日の区切りに反映する。企画名のある区切りは、名前（大会名）だけ変える（設計書11.23）。
      */
     public function updateSeries(SpecialSeries $series, string $name, string $gameGenre): void
     {
         DB::transaction(function () use ($series, $name, $gameGenre) {
             $series->update(['name' => $name, 'game_genre' => $gameGenre]);
-            $series->sections()->update(['tournament_name' => $name, 'game_genre' => $gameGenre]);
+            foreach ($series->sections()->get() as $section) {
+                $section->update(['tournament_name' => $name] + ($section->programName() === null ? ['game_genre' => $gameGenre] : []));
+            }
         });
     }
 
@@ -186,13 +259,19 @@ class SpecialSeriesService
         return $local->toDateString();
     }
 
-    private function findSection(SpecialSeries $series, string $date): ?ArchiveSection
+    /**
+     * まとめの、その日の区切り。企画名があればその企画、無ければ企画名の無い区切りを探す。
+     * DBの比較は「ハ」と「バ」などを同じとみなすことがあるので、企画名はPHPで比べる。
+     */
+    private function findSection(SpecialSeries $series, string $date, ?string $program = null): ?ArchiveSection
     {
         return ArchiveSection::query()
             ->where('section_type', 'special')
             ->where('special_series_id', $series->id)
             ->whereHas('onedayarchive', fn ($q) => $q->whereDate('event_date', $date))
-            ->first();
+            ->orderBy('id')
+            ->get()
+            ->first(fn (ArchiveSection $section) => $section->programName() === $program);
     }
 
     /**
@@ -224,9 +303,13 @@ class SpecialSeriesService
         }
     }
 
-    /** まとめの、その日の区切り。無ければ作る */
-    public function sectionFor(SpecialSeries $series, string $date): ArchiveSection
+    /** まとめの、その日の区切り（企画名があればその企画の区切り）。無ければ作る。ゲームは企画を新しく作るときだけ使う */
+    public function sectionFor(SpecialSeries $series, string $date, ?string $program = null, string $programGame = ''): ArchiveSection
     {
+        if ($section = $this->findSection($series, $date, $program)) {
+            return $section;
+        }
+
         $archive = Onedayarchive::whereDate('event_date', $date)->first()
             ?? Onedayarchive::create([
                 'event_date' => $date,
@@ -236,10 +319,14 @@ class SpecialSeriesService
                 'description' => '',
             ]);
 
-        return ArchiveSection::firstOrCreate(
-            ['onedayarchive_id' => $archive->id, 'section_type' => 'special', 'special_series_id' => $series->id],
-            ['section_title' => '特別回', 'game_genre' => $series->game_genre, 'tournament_name' => $series->name]
-        );
+        return ArchiveSection::create([
+            'onedayarchive_id' => $archive->id,
+            'section_type' => 'special',
+            'special_series_id' => $series->id,
+            'section_title' => $program ?? ArchiveSection::SPECIAL_TITLE,
+            'game_genre' => $program === null ? $series->game_genre : $programGame,
+            'tournament_name' => $series->name,
+        ]);
     }
 
     private function deleteSectionIfEmpty(ArchiveSection $section): void

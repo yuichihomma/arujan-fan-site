@@ -140,6 +140,31 @@ class TwitcastingArchiveFetcher implements PlatformArchiveFetcher, SingleVideoLo
     }
 
     /**
+     * $url1件の配信の開始・終了時刻（設計書11.22）。配信中ならended_atはnull。見つからなければnull。
+     *
+     * @return array{started_at: Carbon, ended_at: ?Carbon}|null
+     */
+    public function fetchVideoTimes(string $url): ?array
+    {
+        $endpoint = 'movies/' . $this->extractMovieId($url);
+        $movie = $this->callApi($endpoint, [], allowNotFound: true)['movie'] ?? null;
+
+        if (empty($movie['created'])) {
+            return null;
+        }
+
+        $startedAt = Carbon::createFromTimestamp($movie['created'], config('app.timezone', 'Asia/Tokyo'));
+
+        if ($movie['is_live'] ?? false) {
+            Cache::forget($this->cacheKey($endpoint, [])); // 「配信中」のまま24時間残さない
+
+            return ['started_at' => $startedAt, 'ended_at' => null];
+        }
+
+        return ['started_at' => $startedAt, 'ended_at' => $startedAt->copy()->addSeconds((int) ($movie['duration'] ?? 0))];
+    }
+
+    /**
      * ツイキャスの動画URL（例: https://twitcasting.tv/c:noristrycas/movie/840916481）から動画IDを取り出す。
      */
     private function extractMovieId(string $url): ?string
@@ -198,9 +223,7 @@ class TwitcastingArchiveFetcher implements PlatformArchiveFetcher, SingleVideoLo
      */
     private function callApi(string $endpoint, array $params, bool $allowNotFound = false): ?array
     {
-        $cacheKey = 'twitcasting_api:' . $endpoint . ':' . md5(json_encode($params));
-
-        return Cache::remember($cacheKey, now()->addHours(24), function () use ($endpoint, $params, $allowNotFound) {
+        return Cache::remember($this->cacheKey($endpoint, $params), now()->addHours(24), function () use ($endpoint, $params, $allowNotFound) {
             $response = Http::withToken($this->accessToken())
                 ->withHeaders(['X-Api-Version' => '2.0'])
                 ->get("https://apiv2.twitcasting.tv/{$endpoint}", $params);
@@ -215,6 +238,11 @@ class TwitcastingArchiveFetcher implements PlatformArchiveFetcher, SingleVideoLo
 
             return $response->json();
         });
+    }
+
+    private function cacheKey(string $endpoint, array $params): string
+    {
+        return 'twitcasting_api:' . $endpoint . ':' . md5(json_encode($params));
     }
 
     private function accessToken(): string

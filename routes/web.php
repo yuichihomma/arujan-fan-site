@@ -50,6 +50,7 @@ Route::middleware('admin.auth')->prefix('admin')->group(function () {
     Route::get('/archives/{date}/compute-participants/{token}', [AdminArchiveController::class, 'computeParticipantsStatus'])->name('admin.archives.compute-participants.status');
     Route::post('/archives/{date}/extract-participants-from-video', [AdminArchiveController::class, 'extractParticipantsFromVideo'])->name('admin.archives.extract-participants-from-video');
     Route::get('/archives/{date}/extract-participants-from-video/{token}', [AdminArchiveController::class, 'extractParticipantsFromVideoStatus'])->name('admin.archives.extract-participants-from-video.status');
+    Route::post('/archives/{date}/video-times', [AdminArchiveController::class, 'videoTimes'])->name('admin.archives.video-times');
     Route::post('/archives/{date}/mark-absent', [AdminArchiveController::class, 'markAbsent'])->name('admin.archives.mark-absent');
     Route::post('/archives/{date}/remove-member', [AdminArchiveController::class, 'removeMember'])->name('admin.archives.remove-member');
     Route::post('/archives/{date}/candidates/{candidate}/status', [AdminArchiveController::class, 'updateCandidateStatus'])->name('admin.archives.candidates.status');
@@ -75,6 +76,7 @@ Route::middleware('admin.auth')->prefix('admin')->group(function () {
     Route::get('/archives/special-series/{series}', [AdminSpecialSeriesController::class, 'show'])->name('admin.archives.special-series.show');
     Route::post('/archives/special-series/{series}', [AdminSpecialSeriesController::class, 'update'])->name('admin.archives.special-series.update');
     Route::post('/archives/special-series/{series}/entries', [AdminSpecialSeriesController::class, 'addEntries'])->name('admin.archives.special-series.entries');
+    Route::post('/archives/special-series/{series}/sections/{section}', [AdminSpecialSeriesController::class, 'updateSection'])->name('admin.archives.special-series.sections.update');
     Route::post('/archives/special-series/{series}/sections/{section}/remove-member', [AdminSpecialSeriesController::class, 'removeMember'])->name('admin.archives.special-series.remove-member');
     Route::post('/archives/special/{section}/attach-series', [AdminSpecialSeriesController::class, 'attachSection'])->name('admin.archives.special.attach-series');
 

@@ -175,6 +175,33 @@ class TwitchArchiveFetcher implements PlatformArchiveFetcher, SingleVideoLookupF
     }
 
     /**
+     * $url1件の配信の開始・終了時刻（設計書11.22）。見つからなければnull。
+     * TwitchのAPIは配信中かどうかを返さず、配信中は長さが伸びていく。終わりが10分以内なら配信中とみなし、ended_atをnullにする。
+     *
+     * @return array{started_at: Carbon, ended_at: ?Carbon}|null
+     */
+    public function fetchVideoTimes(string $url): ?array
+    {
+        $params = ['id' => $this->extractVideoId($url)];
+        $item = $this->callHelix('videos', $params, allowNotFound: true)['data'][0] ?? null;
+        $seconds = $this->parseDurationSeconds($item['duration'] ?? null);
+
+        if (empty($item['created_at']) || $seconds === null) {
+            return null;
+        }
+
+        $startedAt = Carbon::parse($item['created_at'])->setTimezone(config('app.timezone', 'Asia/Tokyo'));
+        $endedAt = $startedAt->copy()->addSeconds($seconds);
+
+        if ($endedAt->greaterThan(now()->subMinutes(10))) {
+            Cache::forget($this->cacheKey('videos', $params)); // 「配信中」のまま24時間残さない
+            $endedAt = null;
+        }
+
+        return ['started_at' => $startedAt, 'ended_at' => $endedAt];
+    }
+
+    /**
      * TwitchのVOD URL（例: https://www.twitch.tv/videos/1234567890）から動画IDを取り出す。
      */
     private function extractVideoId(string $url): ?string
@@ -250,9 +277,7 @@ class TwitchArchiveFetcher implements PlatformArchiveFetcher, SingleVideoLookupF
      */
     private function callHelix(string $endpoint, array $params, bool $allowNotFound = false): ?array
     {
-        $cacheKey = 'twitch_api:' . $endpoint . ':' . md5(json_encode($params));
-
-        return Cache::remember($cacheKey, now()->addHours(24), function () use ($endpoint, $params, $allowNotFound) {
+        return Cache::remember($this->cacheKey($endpoint, $params), now()->addHours(24), function () use ($endpoint, $params, $allowNotFound) {
             $response = Http::withHeaders([
                 'Client-Id' => $this->clientId(),
                 'Authorization' => "Bearer {$this->appAccessToken()}",
@@ -268,6 +293,11 @@ class TwitchArchiveFetcher implements PlatformArchiveFetcher, SingleVideoLookupF
 
             return $response->json();
         });
+    }
+
+    private function cacheKey(string $endpoint, array $params): string
+    {
+        return 'twitch_api:' . $endpoint . ':' . md5(json_encode($params));
     }
 
     private function appAccessToken(): string

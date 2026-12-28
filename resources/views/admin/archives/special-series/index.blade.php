@@ -64,10 +64,13 @@
             $dates = $series->sections
                 ->map(fn ($section) => $section->onedayarchive?->event_date)
                 ->filter()
+                // 同じ日に企画ごとの区切りがあっても1日と数える（設計書11.23）
+                ->unique()
                 ->map(fn ($date) => \Carbon\Carbon::parse($date))
                 ->sort()
                 ->values();
             $memberCount = $series->sections->sum(fn ($section) => $section->members->count());
+            $programCount = $series->sections->filter(fn ($section) => $section->programName() !== null)->count();
         @endphp
         <a href="{{ route('admin.archives.special-series.show', $series) }}"
            class="mb-4 block rounded-2xl border border-gray-300 bg-gray-50 p-5 hover:bg-gray-100">
@@ -78,7 +81,7 @@
                 @else
                     {{ $dates->first()->format('Y/n/j') }}
                     @if($dates->count() > 1) 〜 {{ $dates->last()->format('Y/n/j') }} @endif
-                    ・{{ $dates->count() }}日・{{ $memberCount }}人
+                    ・{{ $dates->count() }}日・@if($programCount > 0){{ $programCount }}企画・のべ@endif{{ $memberCount }}人
                 @endif
                 @if($series->game_genre) ・{{ $series->game_genre }} @endif
             </div>

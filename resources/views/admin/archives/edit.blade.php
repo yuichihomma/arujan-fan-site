@@ -77,6 +77,8 @@
 
     <form action="{{ route('admin.archives.update', ['date' => $date]) }}" method="POST" class="space-y-8">
         @csrf
+        {{-- 開いた時点の内容のしるし。開いたあとに登録が変わっていたら、保存を止める（設計書11.20） --}}
+        <input type="hidden" name="loaded_fingerprint" id="loaded-fingerprint-input" value="{{ $loadedFingerprint }}">
         <div id="approved-candidates-inputs"></div>
 
         <div class="rounded-2xl border border-gray-200 bg-gray-50 p-6">
@@ -135,6 +137,7 @@
                 <div class="grid grid-cols-4 border-t border-gray-300">
                     <div class="border-r border-gray-300 p-5 font-bold text-gray-800">
                         {{ $label }}
+                        <p class="mt-1 text-xs font-normal text-gray-500">{{ \App\Services\Archive\SectionTimeWindows::windowLabel($type) }}</p>
 
                         @php
                             $sectionCandidates = collect($candidatesForJs[$type] ?? [])->where('status', '!=', 'rejected');
@@ -201,18 +204,25 @@
             <div id="special-entries-list" class="space-y-4"></div>
         </div>
 
-        @if($specialSection)
-            <div class="flex items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50 px-6 py-5">
-                <p class="text-sm font-bold text-indigo-700">
-                    この日は特別回としても登録されています（{{ $specialSection->members->count() }}人）。
-                </p>
-                {{-- まとめの区切り（設計書11.11）は、まとめの画面で編集する --}}
-                <a href="{{ $specialSection->special_series_id
-                        ? route('admin.archives.special-series.show', ['series' => $specialSection->special_series_id])
-                        : route('admin.archives.special.index') . '#special-section-' . $specialSection->id }}"
-                   class="flex-shrink-0 rounded-xl bg-indigo-500 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-600">
-                    特別回の編集画面を開く
-                </a>
+        @if($specialSections->isNotEmpty())
+            <div class="rounded-2xl border border-indigo-200 bg-indigo-50 px-6 py-5">
+                <p class="text-sm font-bold text-indigo-700">この日は特別回としても登録されています。</p>
+                <ul class="mt-3 space-y-2">
+                    @foreach($specialSections as $specialSection)
+                        <li class="flex items-center justify-between gap-4 text-sm text-indigo-700">
+                            <span>
+                                {{ $specialSection->tournament_name ?: ($specialSection->game_genre ?: '名前なし') }}@if($specialSection->programName() !== null)／{{ $specialSection->programName() }}@endif（{{ $specialSection->members->count() }}人）
+                            </span>
+                            {{-- まとめの区切り（設計書11.11）は、まとめの画面で編集する --}}
+                            <a href="{{ $specialSection->special_series_id
+                                    ? route('admin.archives.special-series.show', ['series' => $specialSection->special_series_id]) . '#series-section-' . $specialSection->id
+                                    : route('admin.archives.special.index') . '#special-section-' . $specialSection->id }}"
+                               class="flex-shrink-0 rounded-lg bg-indigo-500 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-600">
+                                特別回の編集画面を開く
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
             </div>
         @endif
 
@@ -300,6 +310,7 @@
         'allMembers' => $allMembersForJs,
         'sections' => $initialSectionMembersForJs,
         'sectionTypes' => array_keys($sectionConfigs),
+        'videoTimesUrl' => route('admin.archives.video-times', ['date' => $date]),
         'markAbsentUrl' => route('admin.archives.mark-absent', ['date' => $date]),
         'removeMemberUrl' => route('admin.archives.remove-member', ['date' => $date]),
         'extractFromVideoUrl' => route('admin.archives.extract-participants-from-video', ['date' => $date]),
@@ -325,6 +336,57 @@ document.addEventListener('DOMContentLoaded', function () {
     const archiveMemberData = JSON.parse(document.getElementById('archive-member-data').textContent);
     const allMembers = archiveMemberData.allMembers;
     const escapeHtml = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+    // 「削除」「急遽不参加」はその場でDBが変わるので、画面のしるしも合わせる。
+    // ほかで変わっていた場合（しるしが違う）はそのままにして、保存のときに止める（設計書11.20）
+    function followFingerprint(fingerprint) {
+        const input = document.getElementById('loaded-fingerprint-input');
+        if (input && fingerprint && input.value === fingerprint.before) {
+            input.value = fingerprint.after;
+        }
+    }
+
+    // ---- 各配信の開始・終了時刻（設計書11.22） ----
+    // 見るためだけの表示。画面が開いたあとに別に取りに行くので、取れなくても入力と保存はそのままできる
+    const videoTimeLabels = {}; // URL → 表示する文
+    const loadingVideoTimes = new Set();
+    let videoTimeTimer = null;
+
+    function refreshVideoTimes(delay = 100) {
+        const urls = new Set();
+        document.querySelectorAll('.member-url-row').forEach(row => {
+            const url = row.querySelector('.member-video-url-input').value.trim();
+            const isUrl = /^https?:\/\/\S+$/.test(url);
+            row.querySelector('.video-time').textContent = isUrl ? (videoTimeLabels[url] ?? '配信の時刻を確認しています…') : '';
+            if (isUrl && !(url in videoTimeLabels) && !loadingVideoTimes.has(url)) urls.add(url);
+        });
+        clearTimeout(videoTimeTimer);
+        if (urls.size) videoTimeTimer = setTimeout(() => loadVideoTimes([...urls]), delay);
+    }
+
+    async function loadVideoTimes(urls) {
+        urls.forEach(url => loadingVideoTimes.add(url));
+        let labels = {};
+        try {
+            const response = await fetch(archiveMemberData.videoTimesUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('input[name="_token"]').value,
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ urls }),
+            });
+            if (response.ok) labels = (await response.json()).labels;
+        } catch (error) {
+            // 下で「取得できませんでした」と出す
+        }
+        urls.forEach(url => {
+            videoTimeLabels[url] = labels[url] ?? '時刻を取得できませんでした';
+            loadingVideoTimes.delete(url);
+        });
+        refreshVideoTimes();
+    }
 
     function setupMemberSelector(config) {
         const searchInput = document.getElementById(config.searchId);
@@ -419,6 +481,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         data-id="${member.id}"
                         placeholder="${member.no_stream ? '配信なし' : (member.url_expired ? 'URL有効期限切れ' : (member.members_only ? 'メンバー限定のためURLなし' : member.name + ' の動画URL'))}"
                     >
+                    <p class="video-time mt-1 text-xs text-gray-600"></p>
                     <button type="button"
                             class="extract-from-video mt-1 block text-xs font-medium text-indigo-600 hover:underline ${member.video_url ? '' : 'hidden'}"
                             data-id="${member.id}">
@@ -462,6 +525,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     ` : ''}
                 </div>
             `).join('');
+
+            refreshVideoTimes();
         }
 
         searchInput.addEventListener('input', function () {
@@ -520,6 +585,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 })
                     .then(response => {
                         if (!response.ok) throw new Error('failed');
+                        return response.json();
+                    })
+                    .then(result => {
+                        followFingerprint(result.fingerprint);
                         delete selectedMembers[removeButton.dataset.id];
                         renderSelectedMembers();
                     })
@@ -560,6 +629,10 @@ document.addEventListener('DOMContentLoaded', function () {
             })
                 .then(response => {
                     if (!response.ok) throw new Error('failed');
+                    return response.json();
+                })
+                .then(result => {
+                    followFingerprint(result.fingerprint);
                     delete selectedMembers[absentButton.dataset.id];
                     renderSelectedMembers();
                 })
@@ -626,6 +699,8 @@ document.addEventListener('DOMContentLoaded', function () {
         urlInputsBox.addEventListener('input', function (e) {
             const input = e.target.closest('.member-video-url-input');
             if (!input) return;
+
+            refreshVideoTimes(800); // 打ち終わるのを待ってから調べる
 
             const row = input.closest('.member-url-row');
             const noStreamLabel = row?.querySelector('.no-stream-label');

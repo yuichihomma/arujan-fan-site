@@ -25,7 +25,7 @@
 
 | section_type | 範囲 |
 |---|---|
-| pre | 0〜1260分（〜21:00） |
+| pre | 960〜1230分（16:00〜20:30） |
 | primary | 1260〜1410分（21:00〜23:30） |
 | secondary | 1410〜1530分（23:30〜翌1:30） |
 | third | 1530〜1650分（翌1:30〜翌3:30） |
@@ -73,8 +73,34 @@
 - `Member::hasEnoughMainMembers()`（`app/Models/Member.php`）は残っていて、特別回の登録（[03-special-episodes.md](03-special-episodes.md)）と `routes/console.php` のコマンドで使われている。
 - `Member::hasEnoughMembersOrHacchan()` は、この変更で**どこからも呼ばれなくなった**（コードは残っている）。
 
-## 7. その他のコントローラ
+## 7. 開いたあとに変わった日の保存を止める（2026-12-26〜、設計書11.20）
 
+日別編集画面は、その日の内容を丸ごと置き換えて保存する。開いたあとに登録が変わっていたら、保存を止める。
+
+- `app/Services/Archive/DayEditFingerprint.php`: その日の内容の「しるし」（sha1）を作る。公式動画・サムネイル・説明・配信なしと、0次会〜4次会のゲーム欄・参加者・URL・印（配信なし・期限切れ・メンバー限定）が対象。「仮完了」「完了」と要確認の印は含まない。
+- `AdminArchiveController::edit()`（`AdminArchiveController.php:257`）が `loadedFingerprint` を画面に渡し、`edit.blade.php:81` の隠し項目 `loaded_fingerprint` に入る。
+- `AdminArchiveController::update()`（`AdminArchiveController.php:261`）は、送られたしるしが今の内容と違えば何も保存せず、編集画面へ戻して「保存していません」と出す。しるしが無い保存は、登録が空の日のときだけ通る。
+- `markAbsent()`（`:525`）と `removeMember()`（`:553`）はその場でDBを変えるので、変更の前後のしるしを返す。画面の `followFingerprint()`（`edit.blade.php:335`）は、手元のしるしが変更前と同じときだけ新しいものに置き換える。
+
+## 8. 配信の開始・終了時刻と、枠の時間帯の表示（2026-12-27〜、設計書11.22）
+
+見るためだけの表示。DBには保存せず、枠の移動や警告もしない。日別編集画面だけで、特別回の画面とアーカイブ取得の確認画面には無い。
+
+- 枠の名前の下の時間帯: `SectionTimeWindows::windowLabel()`（`SectionTimeWindows.php:30`）を `edit.blade.php:140` で出す。
+- 動画URL欄の下の時刻: 画面が開いたあとに `refreshVideoTimes()`（`edit.blade.php:348`）が、`http` で始まるURLをまとめて `POST /admin/archives/{date}/video-times`（`AdminArchiveController::videoTimes()`、`AdminArchiveController.php:514`）へ送り、返ってきた文をそのまま出す。URLを打ち直したときは0.8秒待ってから送る。一度出したURLと問い合わせ中のURLは送り直さない。URLが空の人には出さない。
+- 文は `app/Services/Archive/VideoTimeLookup.php` が作る。時刻は `SectionTimeWindows::clockLabel()`（`:46`）で、当日は「22:44」、次の日は「翌5:01」、前の日は「前日23:50」、それ以外は「4/22 23:01」。
+  - 終わった配信「配信 22:44〜翌5:01（6時間17分）」、配信中「配信 21:00〜（配信中）」、予約「配信前（予定 21:00）」、生配信ではない動画「生配信ではない動画（投稿 4/21 18:00）」、取れないとき「時刻を取得できませんでした」。
+  - 終わっているのに終了時刻が無いYouTubeの配信は、開始時刻に動画の長さを足す。
+- YouTubeは `videos.list` を直接呼ぶ（50本まで1ユニット）。ツイキャスは `TwitcastingArchiveFetcher::fetchVideoTimes()`（`:147`）、Twitchは `TwitchArchiveFetcher::fetchVideoTimes()`（`:183`。終わりが10分以内なら配信中とみなす）。OPENRECなどほかのサービスは調べない。
+- 終わった配信と投稿された動画は30日間キャッシュする。配信中・予約・見つからないものはキャッシュしない。
+- 失敗のログには、APIキー入りのURLが混ざらないよう、例外の種類とHTTPの状態だけを残す。
+- テスト: `tests/Feature/Archive/DayEditVideoTimesTest.php`
+
+## 9. その他のコントローラ
+
+- 管理のカレンダー（`AdminArchiveController::index()`、`resources/views/admin/archives/index.blade.php`）の特別回の出し方は [03-special-episodes.md](03-special-episodes.md) の7章。
+- 管理のカレンダーの「配信なしにする」ボタン（`index.blade.php:264`）は、日の行が無い日と、行があっても区切りが無く、`no_stream` でも仮完了・完了でもない日に出す（公式の動画だけが毎日の取り込みで入った日のため。設計書11.9）。
+- 「取り消す」（`AdminArchiveController::markNoStream()`、`AdminArchiveController.php:111`）は、参加者がいる区切りが無ければ日の行ごと消して「未登録」に戻す。ただし `official_video_url` か `official_edited_video_url` がある日は行を残し、`no_stream` だけ外す。
 - `CalendarController.php`: 公開側カレンダー閲覧のみ（読み取り専用）。`no_stream=false` の `Onedayarchive` を月表示、Among Usセクションを含む日をハイライト。
 - `HomeController.php`: トップページ用に最新動画をYouTube Data APIから取得（`YOUTUBE_API_KEY`/`YOUTUBE_CHANNEL_ID` 環境変数使用）。DBアクセスなし。
 - `MemberController.php`: メンバー一覧を main/sub/guest に分類して表示。Among Us参加記録から初回・最終参加日を算出（一般セクション参加ではなく `AmongusRecord` 経由のみ）。

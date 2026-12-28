@@ -60,6 +60,21 @@ type Day struct {
 	Sections       []Section `json:"sections"`
 }
 
+// ShowSeriesDates は、i番目の区切りに「ほかの日にも配信されています」を出すかどうか。
+// 同じまとめの企画が同じ日にいくつもあるとき（設計書11.23）は、最初の1つにだけ出す。
+func (d *Day) ShowSeriesDates(i int) bool {
+	series := d.Sections[i].Series
+	if series == nil || len(series.Dates) < 2 {
+		return false
+	}
+	for _, s := range d.Sections[:i] {
+		if s.Series != nil && s.Series.ID == series.ID {
+			return false
+		}
+	}
+	return true
+}
+
 type Month struct {
 	Month string `json:"month"`
 	Days  []Day  `json:"days"`

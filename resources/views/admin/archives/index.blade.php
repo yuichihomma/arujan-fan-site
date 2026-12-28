@@ -188,9 +188,23 @@
                                     'secondary' => '2次会',
                                     'third' => '3次会',
                                     'fourth' => '4次会',
-                                    'special' => '特別回',
                                 ];
                                 $sectionsByType = $day['archive']->sections->keyBy('section_type');
+                                // 特別回は同じ日にいくつもあることがある。まとめの企画（設計書11.23）は1つにまとめて企画の数を出す
+                                $specialGroups = $day['archive']->sections
+                                    ->filter(fn ($section) => $section->section_type === 'special' && ($section->tournament_name || $section->game_genre))
+                                    ->sortBy('id')
+                                    ->groupBy(fn ($section) => $section->special_series_id ? "series-{$section->special_series_id}" : "section-{$section->id}")
+                                    ->map(function ($sections) {
+                                        $programCount = $sections->filter(fn ($section) => $section->programName() !== null)->count();
+
+                                        return [
+                                            'name' => $sections->first()->tournament_name ?: $sections->first()->game_genre,
+                                            'programs' => $programCount,
+                                            // ゲームは、企画の無い特別回だけ出す（企画は1つずつ違うため）
+                                            'game' => $programCount === 0 && $sections->first()->tournament_name ? $sections->first()->game_genre : null,
+                                        ];
+                                    });
                             @endphp
                             <div class="space-y-2 text-xs text-gray-700">
                                 <div class="min-w-0 rounded-md bg-white px-2.5 py-2 font-semibold">
@@ -219,6 +233,19 @@
                                         </div>
                                     @endif
                                 @endforeach
+                                @foreach ($specialGroups as $special)
+                                    @php $specialLabel = $special['name'] . ($special['programs'] > 0 ? "（{$special['programs']}企画）" : ''); @endphp
+                                    <div class="min-w-0 rounded-md bg-white px-2.5 py-2">
+                                        <div class="mb-1 text-[11px] font-semibold leading-none text-gray-500">特別回</div>
+                                        {{-- 大会名は出だしが同じものが多いので、省略せずに折り返す --}}
+                                        <span class="block min-w-0 break-words text-sm font-semibold leading-tight text-gray-800">
+                                            {{ $specialLabel }}
+                                        </span>
+                                        @if ($special['game'])
+                                            <span class="mt-0.5 block min-w-0 truncate text-[11px] text-gray-500" title="{{ $special['game'] }}">{{ $special['game'] }}</span>
+                                        @endif
+                                    </div>
+                                @endforeach
                             </div>
                         @else
                             <p class="text-sm text-gray-400">未登録</p>
@@ -234,7 +261,8 @@
                                 取り消す
                             </button>
                         </form>
-                    @elseif (!$day['archive'])
+                    @elseif (!$day['archive'] || ($status === null && $day['archive']->sections->isEmpty()))
+                        {{-- 公式の動画だけが自動で入った日（設計書11.9）も、まだ何も登録していない日として扱う --}}
                         <form action="{{ route('admin.archives.mark-no-stream', ['date' => $day['date']]) }}" method="POST" class="mt-2">
                             @csrf
                             <input type="hidden" name="no_stream" value="1">

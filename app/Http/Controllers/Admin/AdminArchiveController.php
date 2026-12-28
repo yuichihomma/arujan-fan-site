@@ -8,11 +8,13 @@ use App\Jobs\ExtractParticipantsFromVideoJob;
 use App\Models\ArchiveCandidate;
 use App\Services\Archive\CandidateAutofill;
 use App\Services\Archive\CandidatePresenter;
+use App\Services\Archive\DayEditFingerprint;
 use App\Models\ArchiveSectionAbsentMember;
 use App\Models\Onedayarchive;
 use App\Models\OfficialVideoCandidate;
 use App\Services\Archive\OfficialCandidateImportService;
 use App\Services\Archive\SpecialSeriesService;
+use App\Services\Archive\VideoTimeLookup;
 use App\Models\ArchiveSection;
 use App\Models\Member;
 use App\Models\Game;
@@ -122,7 +124,11 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             $archive = Onedayarchive::where('event_date', $date)->first();
 
             // セクションに実データが無ければレコードごと削除し、完全に「未登録」へ戻す。
-            if ($archive && $archive->sections()->whereHas('members')->doesntExist()) {
+            // 公式の欄は毎日の取り込みでも入るので（設計書11.9）、URLがある日はレコードを残す。
+            if ($archive
+                && $archive->sections()->whereHas('members')->doesntExist()
+                && blank($archive->official_video_url)
+                && blank($archive->official_edited_video_url)) {
                 $archive->delete();
             } elseif ($archive) {
                 $archive->update(['no_stream' => false]);
@@ -163,10 +169,11 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
 
     // 特別回の情報が登録済みの場合、通常アーカイブ編集画面の4次会の下に
     // 特別回編集画面へのボタンを出す（自動遷移はせず、通常の編集もできるようにする）。
-    $specialSection = $archive?->sections->firstWhere('section_type', 'special');
-    if ($specialSection && $specialSection->members->isEmpty()) {
-        $specialSection = null;
-    }
+    // 企画ごとの区切り（設計書11.23）など、同じ日にいくつもあれば全部出す。
+    $specialSections = ($archive?->sections ?? collect())
+        ->filter(fn (ArchiveSection $section) => $section->section_type === 'special' && $section->members->isNotEmpty())
+        ->sortBy('id')
+        ->values();
 
     if (!$archive) {
         $archive = new Onedayarchive();
@@ -243,14 +250,24 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         'allMembersForJs',
         'initialSectionMembersForJs',
         'registeredGameNamesForJs',
-        'specialSection'
+        'specialSections'
     ) + [
         'sectionConfigs' => self::SECTION_CONFIGS,
+        // 開いた時点の内容のしるし。保存のときに見比べる（設計書11.20）
+        'loadedFingerprint' => app(DayEditFingerprint::class)->forDate($date),
     ]);
 }
 
-    public function update(Request $request, string $date, SpecialSeriesService $specialSeriesService)
+    public function update(Request $request, string $date, SpecialSeriesService $specialSeriesService, DayEditFingerprint $fingerprint)
     {
+        // 開いたあとに登録が変わっていたら、古い内容で上書きしない（設計書11.20）。
+        // しるしの無い保存（この確認を入れる前に開いた画面）は、登録が空の日だけ通す
+        if ($request->input('loaded_fingerprint', $fingerprint->forEmptyDay()) !== $fingerprint->forDate($date)) {
+            return redirect()
+                ->route('admin.archives.edit', ['date' => $date])
+                ->withErrors(['loaded_fingerprint' => '保存していません。この画面を開いたあとに、この日の登録が変わっていました。最新の内容を表示し直したので、直したいところをもう一度入れて保存してください。']);
+        }
+
         $validated = $request->validate([
             'official_title' => ['nullable', 'string', 'max:255'],
             'official_video_url' => ['nullable', 'string', 'max:2048'],
@@ -492,17 +509,32 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
     }
 
     /**
+     * 動画URL欄の下に出す、配信の開始・終了時刻（設計書11.22）。画面が開いたあとに別に呼ばれる。見るためだけで、DBは変えない。
+     */
+    public function videoTimes(Request $request, string $date, VideoTimeLookup $lookup)
+    {
+        $validated = $request->validate([
+            'urls' => ['required', 'array', 'max:200'],
+            'urls.*' => ['required', 'string', 'max:2048'],
+        ]);
+
+        return response()->json(['labels' => (object) $lookup->labels($validated['urls'], $date)]);
+    }
+
+    /**
      * 「急遽不参加」ボタン用。参加者候補として名前は挙がったが実際には参加しなかったことが
      * 確認できたメンバーを記録する。他メンバーの動画の概要欄に名前が残っている限り、
      * 「参加メンバーを抽出する」を再実行するたびに検出されてしまうため、以後の抽出結果からは
      * 除外する（既にDBへ保存済みのセクション参加者であれば、そちらからも外す）。
      */
-    public function markAbsent(Request $request, string $date)
+    public function markAbsent(Request $request, string $date, DayEditFingerprint $fingerprint)
     {
         $validated = $request->validate([
             'section_type' => ['required', 'string', 'in:' . implode(',', array_keys(self::SECTION_CONFIGS))],
             'member_id' => ['required', 'integer', 'exists:members,id'],
         ]);
+
+        $before = $fingerprint->forDate($date);
 
         ArchiveSectionAbsentMember::firstOrCreate([
             'event_date' => $date,
@@ -514,7 +546,8 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         $section = $archive?->sections->firstWhere('section_type', $validated['section_type']);
         $section?->members()->detach($validated['member_id']);
 
-        return response()->json(['ok' => true]);
+        // この画面からの変更なので、画面が持っているしるしも新しくする（設計書11.20）
+        return response()->json(['ok' => true, 'fingerprint' => ['before' => $before, 'after' => $fingerprint->forDate($date)]]);
     }
 
     /**
@@ -522,18 +555,21 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
      * 「急遽不参加」と異なりArchiveSectionAbsentMemberへの記録は行わないため、
      * 再度「参加メンバーを抽出する」を実行すれば同じ候補が再び挙がりうる。
      */
-    public function removeMember(Request $request, string $date)
+    public function removeMember(Request $request, string $date, DayEditFingerprint $fingerprint)
     {
         $validated = $request->validate([
             'section_type' => ['required', 'string', 'in:' . implode(',', array_keys(self::SECTION_CONFIGS))],
             'member_id' => ['required', 'integer', 'exists:members,id'],
         ]);
 
+        $before = $fingerprint->forDate($date);
+
         $archive = Onedayarchive::where('event_date', $date)->first();
         $section = $archive?->sections->firstWhere('section_type', $validated['section_type']);
         $section?->members()->detach($validated['member_id']);
 
-        return response()->json(['ok' => true]);
+        // この画面からの変更なので、画面が持っているしるしも新しくする（設計書11.20）
+        return response()->json(['ok' => true, 'fingerprint' => ['before' => $before, 'after' => $fingerprint->forDate($date)]]);
     }
 
     /**
@@ -567,7 +603,8 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
 
     /**
      * 候補ポップアップの「入れる枠」に出す特別回（設計書11.2）。
-     * その日に登録済みの1日だけの特別回（section-ID）と、日付をまたぐまとめ（series-ID。その日の分がまだ無いものも）。
+     * その日に登録済みの1日だけの特別回と、まとめの中の企画（どちらも section-ID。企画は設計書11.23）、
+     * 日付をまたぐまとめ（series-ID。企画名の無い区切りに入れる。その日の分がまだ無いものも）。
      * members は登録済みの人（メンバーID => URLを入れられるか）。
      */
     private function specialTargetsForJs(string $date): array
@@ -575,6 +612,7 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         $sections = ArchiveSection::with('members')
             ->where('section_type', 'special')
             ->whereHas('onedayarchive', fn ($q) => $q->whereDate('event_date', $date))
+            ->orderBy('id')
             ->get();
         $registered = fn (?ArchiveSection $section) => (object) ($section?->members ?? collect())
             ->mapWithKeys(fn (Member $m) => [$m->id => trim((string) $m->pivot->video_url) === ''
@@ -588,14 +626,21 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
                 'label' => '特別回: ' . ($section->tournament_name ?: '名前なし') . '（この日だけ）',
                 'members' => $registered($section),
             ]);
+        $programs = $sections->filter(fn (ArchiveSection $section) => $section->programName() !== null)
+            ->map(fn (ArchiveSection $section) => [
+                'key' => "section-{$section->id}",
+                'label' => "特別回: {$section->tournament_name}／{$section->programName()}",
+                'members' => $registered($section),
+            ]);
         $series = SpecialSeries::orderByDesc('id')->get()
             ->map(fn (SpecialSeries $s) => [
                 'key' => "series-{$s->id}",
                 'label' => "特別回: {$s->name}",
-                'members' => $registered($sections->firstWhere('special_series_id', $s->id)),
+                'members' => $registered($sections->first(fn (ArchiveSection $section) => $section->special_series_id === $s->id
+                    && $section->programName() === null)),
             ]);
 
-        return $oneDay->values()->concat($series)->all();
+        return $oneDay->values()->concat($programs->values())->concat($series)->all();
     }
 
     /**
@@ -613,9 +658,12 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
                     ? SpecialSeries::find((int) $m[2])
                     : ArchiveSection::whereKey((int) $m[2])
                         ->where('section_type', 'special')
-                        ->whereNull('special_series_id')
                         ->whereHas('onedayarchive', fn ($q) => $q->whereDate('event_date', $date))
                         ->first();
+                // まとめの、企画名の無い区切りは series-ID で受ける
+                if ($target instanceof ArchiveSection && $target->special_series_id !== null && $target->programName() === null) {
+                    $target = null;
+                }
             }
             if (!$target) {
                 throw ValidationException::withMessages(['special_entries' => '選んだ特別回が見つかりません。画面を読み込み直してください。']);

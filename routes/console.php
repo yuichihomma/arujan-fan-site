@@ -687,7 +687,10 @@ Artisan::command('archives:import-official-candidates
             return 1;
         }
 
-        $this->info(($dryRun ? '[dry-run] ' : '') . "新規 {$result['created']}件 / 更新 {$result['updated']}件 / 対象外 {$result['skipped']}件（欄と同じ動画なので自動で承認 {$result['auto_approved']}件）");
+        $this->info(($dryRun ? '[dry-run] ' : '') . "新規 {$result['created']}件 / 更新 {$result['updated']}件 / 対象外 {$result['skipped']}件（欄と同じ動画なので自動で承認 {$result['auto_approved']}件 / 空いていた欄に自動で入れた " . count($result['auto_filled']) . '件）');
+        foreach ($result['auto_filled'] as $filled) {
+            $this->line("{$filled['date']} {$filled['field']} ← {$filled['title']}");
+        }
 
         return 0;
     })->purpose('公式チャンネルの動画を、公式編集動画の候補に取り込む（人の判定は残す。設計書11.9）');

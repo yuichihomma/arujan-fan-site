@@ -169,3 +169,15 @@ func TestLoadDataNeedsArchives(t *testing.T) {
 		t.Fatal("月のJSONが無いのにエラーにならない")
 	}
 }
+
+func TestShowSeriesDatesOncePerDay(t *testing.T) {
+	relay := &Series{ID: 1, Name: "リレー", Dates: []string{"2025-01-04", "2025-01-05"}}
+	oneDay := &Series{ID: 2, Name: "1日だけ", Dates: []string{"2025-01-04"}}
+	other := &Series{ID: 3, Name: "別のまとめ", Dates: []string{"2025-01-04", "2025-02-01"}}
+	day := Day{Sections: []Section{{}, {Series: relay}, {Series: relay}, {Series: oneDay}, {Series: other}}}
+	for i, want := range []bool{false, true, false, false, true} {
+		if got := day.ShowSeriesDates(i); got != want {
+			t.Errorf("%d番目の区切り = %v, want %v", i, got, want)
+		}
+	}
+}

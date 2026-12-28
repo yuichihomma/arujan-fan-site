@@ -11,6 +11,9 @@ use Illuminate\Support\Collection;
  */
 class ParticipantNameExtractor
 {
+    /** 見た目が似ていて、人によって書き分けがばらばらな文字（例: おらんじ〜な・おらんじ～な・おらんじーな）。設計書11.19 */
+    private const LONG_MARKS = '[〜～~ー]';
+
     /**
      * @param Collection<int, Member> $members
      * @return Collection<int, Member>
@@ -34,8 +37,12 @@ class ParticipantNameExtractor
         // 英数字名は大文字小文字も区別する（"is"のような一般的な単語との衝突を避けるため）。
         $isAsciiName = (bool) preg_match('/^[a-zA-Z0-9_]+$/', $name);
 
+        // 名前の中の「〜」「～」「~」「ー」は、本文にどれが書かれていても一致とみなす。
+        // 本文の側は置き換えない（「〜ハッチャン〜」のような飾りが、名前の続きの文字になってしまうため）。
+        $pattern = preg_replace('/' . self::LONG_MARKS . '/u', self::LONG_MARKS, preg_quote($name, '/'));
+
         return (bool) preg_match(
-            '/(?<![\p{L}\p{N}])' . preg_quote($name, '/') . '(?![\p{L}\p{N}])/u' . ($isAsciiName ? '' : 'i'),
+            '/(?<![\p{L}\p{N}])' . $pattern . '(?![\p{L}\p{N}])/u' . ($isAsciiName ? '' : 'i'),
             $text
         );
     }

@@ -25,6 +25,38 @@ class SectionTimeWindows
     public const MIN_OVERLAP_MINUTES = 10;
 
     /**
+     * 画面に出す時間帯（例: 「23:30〜翌1:30」）。時間帯を持たない種別はnull（設計書11.22）。
+     */
+    public static function windowLabel(string $sectionType): ?string
+    {
+        if (!isset(self::WINDOWS_MINUTES[$sectionType])) {
+            return null;
+        }
+
+        $day = Carbon::today();
+
+        return collect(self::WINDOWS_MINUTES[$sectionType])
+            ->map(fn (int $minutes) => self::clockLabel($day, $day->copy()->addMinutes($minutes)))
+            ->implode('〜');
+    }
+
+    /**
+     * イベント当日から見た時刻（例: 「22:44」「翌5:01」「前日23:50」）。2日以上離れていれば日付を付ける。
+     */
+    public static function clockLabel(Carbon $eventDayStart, Carbon $time): string
+    {
+        $days = (int) round($eventDayStart->copy()->startOfDay()->diffInDays($time->copy()->startOfDay(), false));
+        $prefix = match ($days) {
+            0 => '',
+            1 => '翌',
+            -1 => '前日',
+            default => $time->format('n/j '),
+        };
+
+        return $prefix . $time->format('G:i');
+    }
+
+    /**
      * $eventDayStart（イベント当日0:00、イベントのタイムゾーン基準）を起点に、
      * $sectionTypeの時間帯と[$start, $end]が一定時間以上重なっているか。
      */

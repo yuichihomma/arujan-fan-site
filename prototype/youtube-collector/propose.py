@@ -133,6 +133,16 @@ def norm_name(name):
     return unicodedata.normalize("NFKC", name).strip().rstrip("。")
 
 
+# 見た目が似ていて、人によって書き分けがばらばらな文字（例: おらんじ〜な・おらんじ～な・おらんじーな）。設計書11.19
+LONG_MARK = re.compile("[〜～~ー]")
+
+
+def name_pattern(key):
+    """名前の中の「〜」「～」「~」「ー」を、どれが書かれていても一致とみなす正規表現にする。
+    本文の側は置き換えない（ParticipantNameExtractor と同じ決まり。設計書11.19）。"""
+    return LONG_MARK.pattern.join(re.escape(part) for part in LONG_MARK.split(key))
+
+
 def participant_block(text):
     """概要欄に「参加者」の見出しがあれば、その下の名前の並び（空行・区切り線まで）を返す。無ければ None。"""
     lines = text.split("\n")
@@ -165,7 +175,8 @@ def names_in(text, exclude=""):
         if n == exclude:
             continue
         key = norm_name(n)
-        if key in lines:
+        loose = re.compile(name_pattern(key)) if LONG_MARK.search(key) else None
+        if key in lines or (loose and any(loose.fullmatch(l) for l in lines)):
             found.add(n)
             continue
         if len(key) <= 2:
@@ -173,7 +184,7 @@ def names_in(text, exclude=""):
         if re.fullmatch(r"[A-Za-z0-9 ._!+-]+", key):
             if re.search(r"(?<![A-Za-z0-9])" + re.escape(key) + r"(?![A-Za-z0-9])", text):
                 found.add(n)
-        elif key in text:
+        elif key in text or (loose and loose.search(text)):
             found.add(n)
     return found
 

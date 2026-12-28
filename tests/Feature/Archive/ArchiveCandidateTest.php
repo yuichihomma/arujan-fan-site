@@ -231,6 +231,7 @@ class ArchiveCandidateTest extends TestCase
         $this->get(route('admin.archives.edit', ['date' => self::DATE]))->assertOk()->assertSee($key, false);
 
         $save = fn (array $entries) => $this->post(route('admin.archives.update', ['date' => self::DATE]), [
+            'loaded_fingerprint' => app(\App\Services\Archive\DayEditFingerprint::class)->forDate(self::DATE),
             'sections' => ['primary' => ['members' => [$hacchan => ['selected' => '1', 'video_url' => '']]]],
             'special_entries' => $entries,
             'approved_candidates' => [$candidate->id],
@@ -286,6 +287,27 @@ class ArchiveCandidateTest extends TestCase
         $save($same)->assertSessionHasNoErrors();
         $this->assertCount(2, $same->fresh()->members);
         $this->assertCount(1, $otherDay->fresh()->members);
+    }
+
+    public function test_day_page_can_put_candidates_into_a_program_of_a_series(): void
+    {
+        $member = Member::where('name', 'オシオン')->first();
+        $series = \App\Models\SpecialSeries::create(['name' => 'リレー', 'game_genre' => '']);
+        $service = app(\App\Services\Archive\SpecialSeriesService::class);
+        $program = $service->sectionFor($series, self::DATE, '麻雀');
+        $plain = $service->sectionFor($series, self::DATE);
+        $save = fn (string $key) => $this->post(route('admin.archives.update', ['date' => self::DATE]), [
+            'loaded_fingerprint' => app(\App\Services\Archive\DayEditFingerprint::class)->forDate(self::DATE),
+            'special_entries' => [$key => [$member->id => '']],
+        ]);
+
+        // 企画名の無い区切りは series-ID で受けるので、section-ID では入れられない
+        $save("section-{$plain->id}")->assertSessionHasErrors('special_entries');
+        $save("section-{$program->id}")->assertSessionHasNoErrors();
+        $this->assertSame([1, 0], [$program->members()->count(), $plain->members()->count()]);
+        // まとめを選んだときは、企画ではなく企画名の無い区切りに入る
+        $save("series-{$series->id}")->assertSessionHasNoErrors();
+        $this->assertSame([1, 1], [$program->members()->count(), $plain->members()->count()]);
     }
 
     public function test_approving_several_candidates_fills_empty_url_even_after_one_already_filled(): void

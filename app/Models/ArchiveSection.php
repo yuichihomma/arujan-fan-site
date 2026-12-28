@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class ArchiveSection extends Model
 {
+    /** 企画名の無い特別回の section_title */
+    public const SPECIAL_TITLE = '特別回';
+
     protected $fillable = [
         'onedayarchive_id',
         'section_type',
@@ -25,6 +28,23 @@ class ArchiveSection extends Model
     public function specialSeries()
     {
         return $this->belongsTo(SpecialSeries::class, 'special_series_id');
+    }
+
+    /**
+     * まとめの中の企画名（設計書11.23）。24時間リレーのように、同じ日に企画ごとの区切りを置くときに
+     * section_title へ入れる。まとめの区切りでないもの・企画名の無いものは null。
+     */
+    public function programName(): ?string
+    {
+        return $this->special_series_id === null ? null : self::normalizeProgramName($this->section_title);
+    }
+
+    /** 空と「特別回」は、企画名なしとみなす */
+    public static function normalizeProgramName(?string $name): ?string
+    {
+        $name = trim((string) $name);
+
+        return $name === '' || $name === self::SPECIAL_TITLE ? null : $name;
     }
 
     // ストリーマー（多対多）

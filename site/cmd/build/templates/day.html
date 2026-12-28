@@ -12,10 +12,10 @@
 </ul>
 {{end}}
 
-{{range .Sections}}
+{{range $i, $section := .Sections}}
 <section class="section">
   <h3><span class="section-label">{{.Label}}</span> {{template "game" .}}</h3>
-  {{with .Series}}{{if gt (len .Dates) 1}}
+  {{if $.Day.ShowSeriesDates $i}}{{with .Series}}
   <p class="series">{{.Name}}は、ほかの日にも配信されています:
     {{range .Dates}}{{if ne . $.Day.Date}} <a href="{{dayURL .}}">{{dateLabel .}}</a>{{end}}{{end}}
   </p>

@@ -60,9 +60,22 @@
 
 実装: `app/Http/Controllers/Admin/AdminSpecialSeriesController.php`、`app/Services/Archive/SpecialSeriesService.php`。画面: `/admin/archives/special-series`（ルート `admin.archives.special-series.*`）。
 
-- 実体: `special_series`（名前・ゲーム）と、特別回の区切りの `archive_sections.special_series_id`。区切りは実際の配信日ごとに1つ（開催日・`special`・まとめIDで `firstOrCreate`、`SpecialSeriesService::sectionFor()`）。同じ日に、通常の区切り・1日だけの特別回・まとめの区切りが並びうる。
-- 登録（`addEntries()`, `SpecialSeriesService.php:36`）: 「メンバー＋動画URL＋日付」の行ごとに登録する。**メインメンバー2人以上・通常アーカイブがある日は不可、のルールはかけない**。メンバーが空の行は無視（コントローラー）。日付が空ならYouTubeの動画の配信開始日時から決める（`resolveDates()`, `152`。`fetchVideosByUrls()` = `videos.list`。`search.list` は使わない）。**9:00より前に始まった配信は前の日**（`streamDate()`, `179`）。日付が決まらない行が1つでもあれば、何も保存せずに行ごとのエラーを返す。pivotは `syncWithoutDetaching`（同じ人・同じ日なら上書き）。
-- まとめの区切りの大会名・ゲームは、まとめの名前・ゲームと同じ。まとめを変えると全部の区切りに反映する（`updateSeries()`, `126`）。ゲームは `Game::isSelectableName` を通す。
-- 参加者を外す（`removeMember()`, `138`）: 区切りが空になったら区切りを消し、その日に区切りが無く、公式配信・公式編集動画のURLも無ければ開催日も消す（`deleteSectionIfEmpty()`, `215`）。
-- まとめに移す（特別回の管理画面の各特別回、`attachSection()` → `moveSectionToSeries()`, `77`）: 既存か新しいまとめを選ぶ。元の区切りをそのまとめの区切りにし（元の日にそのまとめの区切りがすでにあればそちらへ寄せる）、参加者ごとに動画の配信日を調べて別の日の区切りへ移す。pivotの印（URL・要確認・配信なし・URL切れ・メン限）はそのまま移す。配信日が分からない参加者は元の日に残る。
-- 日別編集画面の「特別回の編集画面を開く」は、その日の特別回がまとめの区切りなら、まとめの画面へ飛ぶ（`resources/views/admin/archives/edit.blade.php`）。
+- 実体: `special_series`（名前・ゲーム）と、特別回の区切りの `archive_sections.special_series_id`。区切りは実際の配信日ごとに、企画名の無いものが1つと、企画（下の「企画ごとの区切り」）ごとに1つ（`SpecialSeriesService::sectionFor()`, `307`）。同じ日に、通常の区切り・1日だけの特別回・まとめの区切りが並びうる。
+- 登録（`addEntries()`, `SpecialSeriesService.php:41`）: 「メンバー＋動画URL＋印＋日付」の行ごとに登録する。**メインメンバー2人以上・通常アーカイブがある日は不可、のルールはかけない**。メンバーが空の行は無視（コントローラー）。日付が空ならYouTubeの動画の配信開始日時から決める（`resolveDates()`, `225`。`fetchVideosByUrls()` = `videos.list`。`search.list` は使わない）。**9:00より前に始まった配信は前の日**（`streamDate()`, `252`）。日付が決まらない行が1つでもあれば、何も保存せずに行ごとのエラーを返す。pivotは `syncWithoutDetaching`（同じ人・同じ区切りなら上書き）。印（`mark`: 配信なし・URL切れ・メン限。2026-12-27〜）を選ぶとURLは空、印なしで登録すると印は外れる。
+- まとめの区切りの大会名・ゲームは、まとめの名前・ゲームと同じ。まとめを変えると全部の区切りに反映する（`updateSeries()`, `197`）。ただし企画名のある区切りには、大会名だけ反映してゲームは変えない。ゲームは `Game::isSelectableName` を通す。
+- 参加者を外す（`removeMember()`, `211`）: 区切りが空になったら区切りを消し、その日に区切りが無く、公式配信・公式編集動画のURLも無ければ開催日も消す（`deleteSectionIfEmpty()`, `332`）。
+- まとめに移す（特別回の管理画面の各特別回、`attachSection()` → `moveSectionToSeries()`, `148`）: 既存か新しいまとめを選ぶ。元の区切りをそのまとめの区切りにし（元の日にそのまとめの区切りがすでにあればそちらへ寄せる）、参加者ごとに動画の配信日を調べて別の日の区切りへ移す。pivotの印（URL・要確認・配信なし・URL切れ・メン限）はそのまま移す。配信日が分からない参加者は元の日に残る。
+- 日別編集画面は、その日の特別回（参加者がいるもの）を全部、名前と人数つきで並べる。「特別回の編集画面を開く」は、まとめの区切りなら、まとめの画面のその区切りへ飛ぶ（`resources/views/admin/archives/edit.blade.php:207`）。
+
+### 企画ごとの区切り（設計書11.23、2026-12-27〜）
+
+24時間リレーのように、同じ日に企画と出演者が何度も替わるときに使う。
+
+- 企画名は `archive_sections.section_title` に入れる（列は増やしていない）。空と「特別回」は企画名なし（`ArchiveSection::programName()`, `app/Models/ArchiveSection.php:37`）。企画名があるのは、まとめの区切り（`special_series_id` あり）だけ。
+- 同じまとめ・同じ日でも、企画名が違えば別の区切りになる。同じ人が別の企画にそれぞれの動画で入れる。企画名はDBではなくPHPで比べる（DBの比較は「ハ」と「バ」などを同じとみなすことがあるため。`findSection()`, `266`）。
+- 企画名を入れて登録すると、全員が同じ日に入る（`programDate()`, `91`）。日付は、入れた日付 → 登録済みの企画の日 → 一番早い動画の配信日、の順に決める。日付が2つ以上ある・日付が分からない・同じ人が2行ある、のどれかなら何も保存しない。
+- ゲームは企画ごとに持つ。登録のときのゲームは、企画を新しく作るときだけ使い、登録済みの企画のゲームは変えない。企画名が無いのにゲームだけ入れるとエラー（`validateProgram()`, `AdminSpecialSeriesController.php:181`）。
+- 企画名とゲームは、まとめの画面の下の一覧で直せる（`updateSection()` → `updateProgram()`, `123`。ルート `admin.archives.special-series.sections.update`）。同じ日に同じ名前は作れない。企画名を空にすると企画名なしに戻り、ゲームはまとめと同じになる。
+- 並び順は登録した順（区切りのID順）。管理画面も公開用のデータも同じ。
+- 管理のカレンダーは、特別回を大会名で出す（ゲーム欄が空でも出す）。企画があるまとめは「大会名（○企画）」と1つにまとめる（`resources/views/admin/archives/index.blade.php:194`）。
+- 旧サイトの公開ページ（`resources/views/calendar/`）には、大会名も企画名も出ない。

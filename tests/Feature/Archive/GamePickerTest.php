@@ -56,10 +56,10 @@ class GamePickerTest extends TestCase
 
         $url = route('admin.archives.update', ['date' => self::DATE]);
 
-        $this->post($url, ['sections' => ['primary' => ['genre' => 'スプラ3']]])
+        $this->post($url, ['loaded_fingerprint' => app(\App\Services\Archive\DayEditFingerprint::class)->forDate(self::DATE), 'sections' => ['primary' => ['genre' => 'スプラ3']]])
             ->assertSessionHasErrors('sections.primary.genre');
 
-        $this->post($url, ['sections' => [
+        $this->post($url, ['loaded_fingerprint' => app(\App\Services\Archive\DayEditFingerprint::class)->forDate(self::DATE), 'sections' => [
             'primary' => ['genre' => 'スプラトゥーン3'],
             'secondary' => ['genre' => 'GeoGuesser'], // 変えていないので保存できる
             'third' => ['genre' => ''],

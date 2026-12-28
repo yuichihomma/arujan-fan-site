@@ -29,7 +29,7 @@
 - 3. 旧DBから登録済み動画ID（ツイキャスは `tc:<録画ID>`）・区切りごとの参加者・メンバー名を書き出し（`:101` 以降）、`prototype/youtube-collector/propose.py` で判定案を付ける（`:148`）。旧DBにURLがある動画は候補にしない。
   - タイトルに「ストグラ」がある配信・動画は候補にしない（設計書11.12、`propose.py:192` `excluded_title()`）。ただし、タイトルに「アルジャン」と対戦の語（`VS`・`vs`・`ＶＳ`・`ｖｓ`・`対抗`・`対決`）の両方があれば残す。読み込んだ直後（`:196`）と、他の人の参加者欄から足すとき（`:266`）の両方でかける。重なり判定の材料からも外れる。
 - 4. `archives:import-candidates` で取り込む（`:153`）。候補が0件なら取り込まない。
-- 5. `archives:import-official-candidates --from=<DAYS日前>` で公式編集動画の候補を取り込む（`:161`。下の「公式編集動画の候補」）。
+- 5. `archives:import-official-candidates --from=<DAYS日前>` で公式編集動画の候補を取り込み、空いている公式の欄に入れる（`:161`。下の「公式編集動画の候補」）。
 - 作業ファイルは `prototype/youtube-collector/daily/`（git管理外）。ログは `storage/logs/daily-candidates.log`（APIキーは出さない）。
 
 ## ツイキャスの候補（設計書11.10）
@@ -53,17 +53,17 @@
 - 日別編集画面と特別回の管理画面で同じものを使う: `resources/views/admin/archives/partials/candidate-dialog.blade.php`（`window.createCandidateDialog`）。
 - 候補のデータは `app/Services/Archive/CandidatePresenter.php:17` の `forDate()` で作る。その日の候補を開始時刻順に、却下したものも含めて返す。推定参加者・外した参加者は、メンバーに無いIDと本人を除く。
 - 「フォームに入れる」（`candidate-dialog.blade.php:163`）: 本人を動画URL付きで、推定参加者（×で外したもの以外）をURLなしで、画面ごとの `put()` に渡す。
-- 「却下」「保留」「未判定に戻す」は押した時点で保存する（`candidate-dialog.blade.php:47`。保存先は `AdminArchiveController.php:535`）。`approved` はここでは受け付けない（422）。URLの日付と候補の日付が違えば404。
+- 「却下」「保留」「未判定に戻す」は押した時点で保存する（`candidate-dialog.blade.php:47`。保存先は `AdminArchiveController.php:579`）。`approved` はここでは受け付けない（422）。URLの日付と候補の日付が違えば404。
 - 却下した候補は一覧から外し、一番下の畳んだ「却下した候補（○件）」に置く。そこで「未判定に戻す」を押すと一覧に戻る（`candidate-dialog.blade.php:199` の `render()`。却下・戻すを押すとその場で描き直す: `candidate-dialog.blade.php:68`）。2026-12-06から（設計書11.2）。
 
 ## 日別編集画面（`/admin/archives/{date}/edit`）
 
-- 候補を `pre`〜`fourth` はその区切りへ、`special` と時間帯外は `other` にまとめる（`AdminArchiveController.php:627`）。
+- 候補を `pre`〜`fourth` はその区切りへ、`special` と時間帯外は `other` にまとめる（`AdminArchiveController.php:683`）。
 - 区分の列に「候補 ○件（未判定 ○）」ボタン（`edit.blade.php:142`）、`other` は画面上部の「枠外の候補」ボタン（`edit.blade.php:17`）。件数に**却下した候補は数えず**、その枠の候補が全部却下ならボタンを出さない（`edit.blade.php:13, 132`）。判定を変えるとボタンの件数もその場で直す（`edit.blade.php:922` の `refreshButton()`）。
 - ポップアップでは「入れる枠」を選べる。「フォームに入れる」は選んだ枠の参加者欄に既存の `addMembers` で足すので、入力済みのURLは上書きしない（`edit.blade.php:725` で公開）。同時に `approved_candidates[]` の隠し項目を足す（`edit.blade.php:77`）。
-- 「入れる枠」では特別回も選べる（2026-12-13から、設計書11.2）。選択肢は `AdminArchiveController::specialTargetsForJs()` が作る: その日に登録済みの1日だけの特別回（参加者がいるもの。`section-ID`）と、すべてのまとめ（`series-ID`）。新しい特別回・まとめはここからは作れない。
+- 「入れる枠」では特別回も選べる（2026-12-13から、設計書11.2）。選択肢は `AdminArchiveController::specialTargetsForJs()` が作る: その日に登録済みの1日だけの特別回（参加者がいるもの。`section-ID`）、その日に登録済みの企画（設計書11.23。「まとめの名前／企画名」。`section-ID`）、すべてのまとめ（`series-ID`。企画名の無い区切りに入る）。新しい特別回・まとめはここからは作れない。
   - 「フォームに入れる」で「特別回に入れる分」の欄に並べ、`special_entries[入れる先][メンバーID]=URL` で送る（`edit.blade.php` の `putSpecial()`・`renderSpecialEntries()`）。登録済みの人は、URLが空（印も無い）で候補の本人のときだけ並べる。本人を外すと、ほかの枠に入れていなければ承認の印も消す。
-  - 保存時は `resolveSpecialEntries()` で入れる先（1日だけの特別回は同じ日付のものだけ）とメンバーを確かめ、おかしければ何も保存しない。まとめのその日の区切りが無ければ作る。足すのは `SpecialSeriesService::addKeepingExisting()` で、入力済みのURLと印は変えない。YouTube APIは呼ばない。
+  - 保存時は `resolveSpecialEntries()` で入れる先（1日だけの特別回と企画は同じ日付のものだけ）とメンバーを確かめ、おかしければ何も保存しない。まとめのその日の区切りが無ければ作る。足すのは `SpecialSeriesService::addKeepingExisting()` で、入力済みのURLと印は変えない。YouTube APIは呼ばない。
 - **承認になるのは「保存する」を押したときだけ**。`update()` で、送られてきた `approved_candidates` のうち同じ日付の候補を `approved` にする（`AdminArchiveController.php:263, 320`）。保存しなければ承認にならない。
 - **開いた時点でフォームに入れておく候補**（2026-12-19から、設計書11.17。区切りが無い枠とゲーム欄は2026-12-25から、設計書11.18）。選ぶのは `app/Services/Archive/CandidateAutofill.php:36` の `forDate()`（`AdminArchiveController.php:223` で呼ぶ）。DBは変えない。
   - 条件: 未判定・判定案が「アルジャン」・タイトルに「アルジャン」（`CandidateAutofill.php:60`）、推定枠が `pre`〜`fourth`、本人がその区切りに未登録（`CandidateAutofill.php:66`）。同じ区切り・同じ本人の却下以外の候補が2件以上なら入れない（`CandidateAutofill.php:56`）。
@@ -89,7 +89,7 @@
 
 ## カレンダー（`/admin/archives`）
 
-- その月の `pending` の候補を日付ごとに数え（`AdminArchiveController.php:61`）、1件以上ある日に「候補 ○」のバッジを出す（`index.blade.php:164-167`）。
+- その月の `pending` の候補を日付ごとに数え（`AdminArchiveController.php:70`）、1件以上ある日に「候補 ○」のバッジを出す（`index.blade.php:164-167`）。
 
 ## 公式編集動画の候補（`official_video_candidates`、設計書11.9）
 
@@ -97,12 +97,19 @@
 - 取り込み: `archives:import-official-candidates <保存ファイル> [--from=YYYY-MM-DD] [--dry-run]`（`routes/console.php:676`、本体 `app/Services/Archive/OfficialCandidateImportService.php`）。YouTube APIは呼ばない。
   - 候補にしない: 詳細が無い・非公開/削除済み・ショート（3分以下か、タイトル/概要欄に `#shorts`、タイトルに `youtube shorts`。旧の `isShortsVideo()` と同じ。`OfficialCandidateImportService::isShort()`）。
   - 候補の日付は、投稿日時を日本時間にした日（`candidate_date`）。
-  - `actual_start` がある動画は `is_live`（生配信・プレミア公開。YouTubeのデータでは区別できない）。除かずに印を付ける。
+  - `actual_start` がある動画は `is_live`（生配信・プレミア公開の両方）。除かずに印を付ける。どちらかは、下の自動入力のときに時刻で見分ける。
   - 同じ動画は中身を上書きするが、`status`・`decided_at` は `fillable` に入れていないので人の判定は消えない。
-  - 取り込みの最後に `OfficialCandidateImportService::approveAlreadyFilled()`（`OfficialCandidateImportService.php:62`）を呼ぶ。公式編集動画の欄にすでに同じ動画IDが入っている日の**未判定**の候補を承認にする。欄に別の動画が入っている日・却下済みの候補はそのまま。`--dry-run` では呼ばない。
+  - 取り込みの最後に `OfficialCandidateImportService::approveAlreadyFilled()`（`OfficialCandidateImportService.php:164`）を呼ぶ。公式編集動画の欄にすでに同じ動画IDが入っている日の**未判定**の候補を承認にする。欄に別の動画が入っている日・却下済みの候補はそのまま。
+  - そのあと、今回取り込んだ**未判定**の候補を、空いている公式の欄に入れて承認にする（2026-12-28から。`fillEmptyFields()`、`OfficialCandidateImportService.php:91`）。
+    - 入れ先（`targetFor()`、`:136`）: 編集動画とプレミア公開（投稿日時が `actual_start` の前後120秒以内）は、投稿日の `official_edited_title`・`official_edited_video_url`。生配信（投稿日時が `actual_end` 以後）は、`actual_start` を日本時間にした日の `official_title`・`official_video_url`。
+    - 未判定のまま残すもの: 入れ先の日の公式の動画が2本以上（却下は数えない。種類は問わない。`--from` より前の動画も数える）、欄が空でない（URLがあるか、タイトルが空・「なし」以外）、入れ先の日が今日以降、`actual_end` が無い、投稿日時が開始とも終了とも合わない、`scheduled_start` だけがある。
+    - その日の行が無ければ、まとめて承認と同じ初期値で作る。区切りは作らない。`no_stream` は変えない。
+    - 承認済みの候補は対象外なので、人が欄を空に戻した日に入れ直すことは無い。
+  - 取り込み全体を1つのトランザクションで行う。`--dry-run` は同じ処理をしてから全部取り消すので、出る件数は本番と同じ。
+  - 出力の最後に、自動で入れた日・欄・タイトルを1行ずつ出す（毎日の取り込みでは `storage/logs/daily-candidates.log` に残る）。
 - 日別編集画面: 「公式編集動画」の見出しの横に「公式の候補 ○件（未判定 ○）」ボタン（却下を除いて0件なら出さない）。ポップアップ（`resources/views/admin/archives/partials/official-candidate-dialog.blade.php`）でサムネイル・投稿日時・長さ・印（生配信・プレミア／今入っている／保存待ち）を出す。
   - 「これにする」でタイトル・URLの欄と `approved_official_candidate` に入れる。
-  - 保存したとき、その日の未判定の候補のうち、欄のURLに動画IDが入っているものを承認にする（`AdminArchiveController.php:328` → `approveAlreadyFilled($date)`）。ポップアップで選んだかどうかは見ない（手でURLを貼っても承認になる）。別のURLに書き換えて保存したら承認しない。
+  - 保存したとき、その日の未判定の候補のうち、欄のURLに動画IDが入っているものを承認にする（`AdminArchiveController.php:353` → `approveAlreadyFilled($date)`）。ポップアップで選んだかどうかは見ない（手でURLを貼っても承認になる）。別のURLに書き換えて保存したら承認しない。
   - 「却下」「未判定に戻す」は `POST /admin/archives/official-candidates/{candidate}/status`（`OfficialCandidateController::updateStatus()`）。承認はここからは付けられない。
 - 過去分の一覧: `GET /admin/archives/official-candidates`（メニュー「公式編集動画の候補」、`OfficialCandidateController::index()`）。公式編集動画の欄が空で、未判定の候補がある日を新しい順に出す。
   - その日の候補（却下を除く）が、生配信・プレミアでない1本だけの日にだけチェック欄を出す。それ以外は日付から日別編集画面で選ぶ。

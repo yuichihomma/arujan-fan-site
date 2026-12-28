@@ -5,7 +5,7 @@
 #   3. propose.py: 推定枠・推定参加者・判定案を付ける（旧DBの登録済み動画ID・区切り・メンバー名を読む）
 #   4. archives:import-candidates: archive_candidates に取り込む（人の判定は消さない）
 #   2'. ツイキャス: 対象メンバーの録画を書き出し、候補CSVと判定案の材料に足す（設計書11.10）
-#   5. 公式チャンネル: 全動画の差分を data-official/raw/ に保存し、公式編集動画の候補に取り込む（設計書11.9）
+#   5. 公式チャンネル: 全動画の差分を data-official/raw/ に保存し、公式編集動画の候補に取り込み、空いている公式の欄に入れる（設計書11.9）
 # ログは storage/logs/daily-candidates.log に追記する。APIキーはログに出さない。
 
 set -u -o pipefail

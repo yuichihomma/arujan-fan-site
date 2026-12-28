@@ -34,6 +34,7 @@
 - `primaryType === 'pre'`（0次会）と判定された場合、前日基準でも `windowContaining` した結果が `pre` 以外になるなら、前日配信の延長とみなしてスキップする（`68-74`）。日またぎの0次会誤爆対策。
 - **通過した動画は無条件でそのセクションの参加者として登録される**（`79-80`: `$sectionVideos[$primaryType][] = $row;` / `$sectionMemberIds[$primaryType][(int) $row['member_id']] = true;`）。参加人数の閾値チェックはこの経路には存在しない。
 - タイトル・概要欄（定型文除去後）から `ParticipantNameExtractor::extract()`（`77行目`）で他メンバー名を検出し、検出できた分も同じセクションの参加者に追加する（`82-84`）。
+- 名前の一致の見方（`app/Services/Archive/ParticipantNameExtractor.php:26-49` `containsName()`）: 前後が文字・数字でないときだけ一致とする。登録名の中の「〜」「～」「~」「ー」は、本文にどれが書かれていても一致とみなす（例: 「おらんじ〜な」は「おらんじーな」とも一致）。本文の側は置き換えない。毎日の取り込みの `prototype/youtube-collector/propose.py` `names_in()` も、この4文字の扱いは同じ。
 
 ## 3. 「2人以上一致」の閾値はここでは使われていない
 

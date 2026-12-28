@@ -7,6 +7,7 @@ use App\Models\OfficialVideoCandidate;
 use App\Models\Onedayarchive;
 use App\Services\Archive\OfficialCandidateImportService;
 use App\Services\YoutubeMemberArchiveSyncService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,6 +24,8 @@ class OfficialCandidateTest extends TestCase
     {
         parent::setUp();
         $this->actingAs(new Admin(), 'admin');
+        // 動画の日がまだ終わっていない時点にして、自動で欄に入れる処理が動かないようにする（自動で入れるテストは日を進めてから行う）
+        $this->travelTo(Carbon::parse('2026-12-05 12:00', 'Asia/Tokyo'));
 
         $video = fn (string $id, string $title, string $publishedAt, string $duration, array $extra = []) => $extra + [
             'id' => $id, 'title' => $title, 'description' => '', 'published_at' => $publishedAt,
@@ -55,7 +58,7 @@ class OfficialCandidateTest extends TestCase
 
     public function test_import_skips_shorts_and_unavailable_and_marks_live(): void
     {
-        $this->assertSame(['created' => 3, 'updated' => 0, 'skipped' => 4, 'auto_approved' => 0], $this->import());
+        $this->assertSame(['created' => 3, 'updated' => 0, 'skipped' => 4, 'auto_approved' => 0, 'auto_filled' => []], $this->import());
 
         $this->assertSame('2026-12-06', OfficialVideoCandidate::where('video_id', 'edited00001')->first()->candidate_date->toDateString());
         $this->assertSame('2026-12-07', OfficialVideoCandidate::where('video_id', 'edited00002')->first()->candidate_date->toDateString());
@@ -70,7 +73,7 @@ class OfficialCandidateTest extends TestCase
         $c->status = OfficialVideoCandidate::STATUS_REJECTED;
         $c->save();
 
-        $this->assertSame(['created' => 0, 'updated' => 2, 'skipped' => 5, 'auto_approved' => 0], $this->import('2026-12-06'));
+        $this->assertSame(['created' => 0, 'updated' => 2, 'skipped' => 5, 'auto_approved' => 0, 'auto_filled' => []], $this->import('2026-12-06'));
         $this->assertSame(OfficialVideoCandidate::STATUS_REJECTED, $c->fresh()->status);
     }
 
@@ -90,6 +93,7 @@ class OfficialCandidateTest extends TestCase
 
         // 候補を選んだ後に、別のURLに書き換えて保存したら承認しない
         $this->post(route('admin.archives.update', ['date' => '2026-12-06']), [
+            'loaded_fingerprint' => app(\App\Services\Archive\DayEditFingerprint::class)->forDate('2026-12-06'),
             'official_edited_title' => '別の動画',
             'official_edited_video_url' => 'https://www.youtube.com/watch?v=otherother1',
             'approved_official_candidate' => $candidate->id,
@@ -97,6 +101,7 @@ class OfficialCandidateTest extends TestCase
         $this->assertSame(OfficialVideoCandidate::STATUS_PENDING, $candidate->fresh()->status);
 
         $this->post(route('admin.archives.update', ['date' => '2026-12-06']), [
+            'loaded_fingerprint' => app(\App\Services\Archive\DayEditFingerprint::class)->forDate('2026-12-06'),
             'official_edited_title' => $candidate->title,
             'official_edited_video_url' => $candidate->video_url,
             'approved_official_candidate' => $candidate->id,
@@ -134,6 +139,7 @@ class OfficialCandidateTest extends TestCase
         });
 
         $this->post(route('admin.archives.update', ['date' => '2026-12-06']), [
+            'loaded_fingerprint' => app(\App\Services\Archive\DayEditFingerprint::class)->forDate('2026-12-06'),
             'official_edited_title' => '手で入れた',
             'official_edited_video_url' => 'https://www.youtube.com/watch?v=edited00001',
         ])->assertRedirect();
@@ -204,5 +210,132 @@ class OfficialCandidateTest extends TestCase
         $this->assertSame(OfficialVideoCandidate::STATUS_PENDING, $premiere->fresh()->status);
         $this->assertNull(Onedayarchive::where('event_date', '2026-12-05')->first());
         $this->assertSame('https://www.youtube.com/watch?v=edited00002', Onedayarchive::where('event_date', '2026-12-07')->first()->official_edited_video_url);
+    }
+
+    /** 自動で欄に入れるテスト用の動画。時刻は日本時間で渡す。 */
+    private function writeVideos(array $videos): void
+    {
+        $utc = fn (string $jst) => Carbon::parse($jst, 'Asia/Tokyo')->utc()->format('Y-m-d\TH:i:s\Z');
+        file_put_contents($this->path, json_encode(['channel_id' => 'UCofficial', 'videos' => array_map(fn (array $v) => array_filter([
+            'id' => $v[0], 'title' => "題名 {$v[0]}", 'description' => '', 'published_at' => $utc($v[1]), 'duration' => 'PT15M', 'details_fetched' => true,
+            'actual_start' => isset($v[2]) ? $utc($v[2]) : null, 'actual_end' => isset($v[3]) ? $utc($v[3]) : null,
+        ]), $videos)]));
+    }
+
+    private function day(string $date, array $values = []): Onedayarchive
+    {
+        return Onedayarchive::create($values + ['event_date' => $date, 'official_title' => '', 'official_video_url' => '', 'thumbnail_url' => '', 'description' => '']);
+    }
+
+    private function statusOf(string $videoId): string
+    {
+        return OfficialVideoCandidate::where('video_id', $videoId)->value('status');
+    }
+
+    public function test_import_fills_empty_fields_with_edited_videos_premieres_and_streams(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-10 12:00', 'Asia/Tokyo'));
+        $this->writeVideos([
+            ['edited00001', '2026-12-01 19:00'],
+            ['premiere001', '2026-12-02 19:00:05', '2026-12-02 19:00:20', '2026-12-02 19:20'],
+            ['live0000001', '2026-12-04 00:50', '2026-12-03 23:30', '2026-12-04 00:40'], // 日をまたいだ生配信は、始めた日に入れる
+            ['nostream001', '2026-12-05 19:00'],
+        ]);
+        $this->day('2026-12-03', ['official_title' => 'なし']); // 日別編集画面で保存すると空の欄に入る「なし」
+        $this->day('2026-12-05', ['no_stream' => true]);
+
+        $filled = $this->import()['auto_filled'];
+
+        $this->assertSame([
+            ['date' => '2026-12-01', 'field' => '公式編集動画', 'title' => '題名 edited00001'],
+            ['date' => '2026-12-02', 'field' => '公式編集動画', 'title' => '題名 premiere001'],
+            ['date' => '2026-12-03', 'field' => '公式配信', 'title' => '題名 live0000001'],
+            ['date' => '2026-12-05', 'field' => '公式編集動画', 'title' => '題名 nostream001'],
+        ], $filled);
+        $this->assertSame(4, OfficialVideoCandidate::where('status', OfficialVideoCandidate::STATUS_APPROVED)->whereNotNull('decided_at')->count());
+
+        $created = Onedayarchive::where('event_date', '2026-12-01')->first();
+        $this->assertSame('https://www.youtube.com/watch?v=edited00001', $created->official_edited_video_url);
+        $this->assertSame(0, $created->sections()->count()); // 区切りは作らない（設計書11.18の自動入力がそのまま働く）
+        $live = Onedayarchive::where('event_date', '2026-12-03')->first();
+        $this->assertSame(['題名 live0000001', 'https://www.youtube.com/watch?v=live0000001'], [$live->official_title, $live->official_video_url]);
+        $this->assertTrue(blank($live->official_edited_video_url));
+        $this->assertNull(Onedayarchive::where('event_date', '2026-12-04')->first());
+        $this->assertTrue((bool) Onedayarchive::where('event_date', '2026-12-05')->first()->no_stream);
+    }
+
+    public function test_import_leaves_ambiguous_days_pending(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-10 12:00', 'Asia/Tokyo'));
+        $this->writeVideos([
+            ['twoedited01', '2026-12-01 18:00'], ['twoedited02', '2026-12-01 19:00'],                               // 2本ある日
+            ['withlive001', '2026-12-02 17:00'], ['live0000001', '2026-12-02 21:00', '2026-12-02 20:00', '2026-12-02 20:50'], // 編集動画と生配信の2本
+            ['filled00001', '2026-12-03 19:00'],                                                                    // 欄が埋まっている日
+            ['titleonly01', '2026-12-04 19:00'],                                                                    // タイトルだけ入っている日
+            ['noend000001', '2026-12-05 20:00', '2026-12-05 20:00'],                                                // 終了日時がまだ無い
+            ['unclear0001', '2026-12-06 20:30', '2026-12-06 20:00', '2026-12-06 21:00'],                            // 生配信ともプレミアとも言えない
+            ['today000001', '2026-12-10 11:00'],                                                                    // 今日の分
+        ]);
+        $this->day('2026-12-03', ['official_edited_title' => '入っている', 'official_edited_video_url' => 'https://www.youtube.com/watch?v=otherother1']);
+        $this->day('2026-12-04', ['official_edited_title' => '人が書いた題名']);
+
+        $this->assertSame([], $this->import()['auto_filled']);
+        $this->assertSame(9, OfficialVideoCandidate::where('status', OfficialVideoCandidate::STATUS_PENDING)->count());
+        $this->assertSame(2, Onedayarchive::count());
+        $this->assertSame('https://www.youtube.com/watch?v=otherother1', Onedayarchive::where('event_date', '2026-12-03')->value('official_edited_video_url'));
+
+        // 2本のうち1本を却下すると、残りは次の取り込みで入る。今日の分も、次の日には入る
+        OfficialVideoCandidate::where('video_id', 'twoedited02')->update(['status' => OfficialVideoCandidate::STATUS_REJECTED]);
+        $this->travelTo(Carbon::parse('2026-12-11 12:00', 'Asia/Tokyo'));
+        $this->assertSame(['2026-12-01', '2026-12-10'], array_column($this->import()['auto_filled'], 'date'));
+        $this->assertSame(OfficialVideoCandidate::STATUS_REJECTED, $this->statusOf('twoedited02'));
+    }
+
+    public function test_two_videos_on_a_day_stay_pending_even_when_one_is_outside_the_from_range(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-10 12:00', 'Asia/Tokyo'));
+        // 12/1 の編集動画は --from より前だが、12/1 に始めて 12/2 に終わった生配信と同じ日
+        $this->writeVideos([['edited00001', '2026-12-01 19:00'], ['live0000001', '2026-12-02 00:50', '2026-12-01 23:30', '2026-12-02 00:40']]);
+
+        $this->assertSame([], $this->import('2026-12-02')['auto_filled']);
+        $this->assertSame(OfficialVideoCandidate::STATUS_PENDING, $this->statusOf('live0000001'));
+    }
+
+    public function test_cleared_field_is_not_filled_again_and_dry_run_writes_nothing(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-10 12:00', 'Asia/Tokyo'));
+        $this->writeVideos([['edited00001', '2026-12-01 19:00']]);
+
+        $dryRun = app(OfficialCandidateImportService::class)->import($this->path, null, true);
+        $this->assertCount(1, $dryRun['auto_filled']);
+        $this->assertSame([0, 0], [Onedayarchive::count(), OfficialVideoCandidate::count()]);
+
+        $this->assertSame($dryRun, $this->import());
+        Onedayarchive::query()->update(['official_edited_title' => '', 'official_edited_video_url' => '']); // 人が空に戻した
+        $this->assertSame([], $this->import()['auto_filled']);
+        $this->assertSame('', Onedayarchive::first()->official_edited_video_url);
+    }
+
+    public function test_calendar_keeps_no_stream_button_and_cancel_keeps_official_video(): void
+    {
+        $url = 'https://www.youtube.com/watch?v=edited00001';
+        $this->day('2026-12-01', ['official_edited_title' => '題名', 'official_edited_video_url' => $url]);                // 公式だけの日: ボタンを出す
+        $this->day('2026-12-02', ['official_edited_title' => '題名', 'official_edited_video_url' => $url, 'status' => 'done']);
+        $this->day('2026-12-03')->sections()->create(['section_type' => 'primary', 'section_title' => '1次会', 'game_genre' => '']);
+
+        $html = $this->get(route('admin.archives.index', ['month' => '2026-12']))->assertOk()->getContent();
+        $this->assertSame(31 - 2, substr_count($html, '配信なしにする'));
+
+        $mark = fn (string $date, int $value) => $this->post(route('admin.archives.mark-no-stream', ['date' => $date]), ['no_stream' => $value])->assertRedirect();
+        $mark('2026-12-01', 1);
+        $this->assertTrue((bool) Onedayarchive::where('event_date', '2026-12-01')->value('no_stream'));
+        $mark('2026-12-01', 0);
+        $day = Onedayarchive::where('event_date', '2026-12-01')->first();
+        $this->assertSame([$url, false], [$day->official_edited_video_url, (bool) $day->no_stream]);
+
+        // 公式の動画も無い日は、今までどおり行ごと消えて「未登録」に戻る
+        $mark('2026-12-04', 1);
+        $mark('2026-12-04', 0);
+        $this->assertNull(Onedayarchive::where('event_date', '2026-12-04')->first());
     }
 }

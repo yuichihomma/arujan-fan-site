@@ -9,6 +9,7 @@ use App\Models\Member;
 use App\Models\SpecialSeries;
 use App\Services\Archive\SpecialSeriesService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -51,7 +52,8 @@ class AdminSpecialSeriesController extends Controller
         $sections = $series->sections()
             ->with(['onedayarchive', 'members'])
             ->get()
-            ->sortBy(fn (ArchiveSection $section) => $section->onedayarchive?->event_date)
+            // 同じ日の企画は、登録した順（設計書11.23）
+            ->sort(fn (ArchiveSection $a, ArchiveSection $b) => [$a->onedayarchive?->event_date, $a->id] <=> [$b->onedayarchive?->event_date, $b->id])
             ->values();
         $members = Member::orderBy('name')->get(['id', 'name']);
 
@@ -76,7 +78,9 @@ class AdminSpecialSeriesController extends Controller
             'entries.*.member_id' => ['nullable', 'integer', 'exists:members,id'],
             'entries.*.video_url' => ['nullable', 'string', 'max:2048'],
             'entries.*.date' => ['nullable', 'date'],
+            'entries.*.mark' => ['nullable', Rule::in(SpecialSeriesService::MARKS)],
         ]);
+        [$program, $programGame] = $this->validateProgram($request);
 
         // メンバーが選ばれていない行（空の行）は無視する
         $rows = collect($validated['entries'])
@@ -85,6 +89,7 @@ class AdminSpecialSeriesController extends Controller
                 'member_id' => (int) $row['member_id'],
                 'video_url' => trim((string) ($row['video_url'] ?? '')),
                 'date' => $row['date'] ?? null,
+                'mark' => $row['mark'] ?? null,
             ])
             ->values()
             ->all();
@@ -93,13 +98,29 @@ class AdminSpecialSeriesController extends Controller
             throw ValidationException::withMessages(['entries' => 'メンバーを選んでください。']);
         }
 
-        $added = $this->service->addEntries($series, $rows);
+        $added = $this->service->addEntries($series, $rows, $program, $programGame);
 
         $summary = collect($added)->map(fn (int $count, string $date) => "{$date}（{$count}人）")->implode('、');
 
         return redirect()
             ->route('admin.archives.special-series.show', $series)
-            ->with('success', "登録しました: {$summary}");
+            ->with('success', '登録しました: ' . ($program === null ? '' : "企画「{$program}」 ") . $summary);
+    }
+
+    /** 登録済みの区切りの、企画名とゲームを直す（設計書11.23） */
+    public function updateSection(Request $request, SpecialSeries $series, ArchiveSection $section)
+    {
+        if ($section->special_series_id !== $series->id) {
+            abort(404);
+        }
+
+        [$program, $game] = $this->validateProgram($request, $section->game_genre, $series->game_genre);
+
+        $this->service->updateProgram($section, $program, $game);
+
+        return redirect()
+            ->route('admin.archives.special-series.show', $series)
+            ->with('success', $program === null ? '企画名の無い区切りにしました（ゲームはまとめと同じです）。' : "企画「{$program}」を更新しました。");
     }
 
     public function removeMember(Request $request, SpecialSeries $series, ArchiveSection $section)
@@ -150,6 +171,30 @@ class AdminSpecialSeriesController extends Controller
         return redirect()
             ->route('admin.archives.special-series.show', $series)
             ->with('success', "まとめ「{$series->name}」に移しました。配信日の別の日へ {$result['moved']}人、元の日に {$result['kept']}人。");
+    }
+
+    /**
+     * 企画名と企画のゲーム（設計書11.23）。企画名が無いとゲームは持てない（まとめのゲームと同じになる）。
+     *
+     * @return array{0: ?string, 1: string}
+     */
+    private function validateProgram(Request $request, ?string $currentGame = null, ?string $seriesGame = null): array
+    {
+        $validated = $request->validate([
+            'program_name' => ['nullable', 'string', 'max:255'],
+            'program_game' => ['nullable', 'string', 'max:255'],
+        ]);
+        $program = ArchiveSection::normalizeProgramName($validated['program_name'] ?? null);
+        $game = trim((string) ($validated['program_game'] ?? ''));
+
+        if ($program === null && $game !== '' && $game !== trim((string) $seriesGame)) {
+            throw ValidationException::withMessages(['program_name' => '企画のゲームを入れるときは、企画名も入れてください（企画名が無い区切りのゲームは、まとめのゲームと同じです）。']);
+        }
+        if (!Game::isSelectableName($game, $currentGame)) {
+            throw ValidationException::withMessages(['program_game' => "ゲーム「{$game}」は登録されていません。一覧から選ぶか、新しいゲームとして登録してください。"]);
+        }
+
+        return [$program, $game];
     }
 
     /**
