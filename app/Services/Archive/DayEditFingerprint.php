@@ -2,6 +2,7 @@
 
 namespace App\Services\Archive;
 
+use App\Models\ArchiveSection;
 use App\Models\Onedayarchive;
 
 /**
@@ -42,22 +43,31 @@ class DayEditFingerprint
         }
 
         foreach (self::SECTION_TYPES as $type) {
-            $section = $archive?->sections->firstWhere('section_type', $type);
+            $groups = $archive?->groupsOf($type) ?? collect();
+            $state[$type] = $this->section($groups->first());
 
-            $state[$type] = [
-                'genre' => (string) $section?->game_genre,
-                'members' => $section
-                    ? $section->members->sortBy('id')->map(fn ($member) => [
-                        $member->id,
-                        (string) $member->pivot->video_url,
-                        (bool) $member->pivot->no_stream,
-                        (bool) $member->pivot->url_expired,
-                        (bool) $member->pivot->members_only,
-                    ])->values()->all()
-                    : [],
-            ];
+            // 2組目から（設計書11.24）。どの組が変わっても分かるように、枠のIDごとに入れる
+            foreach ($groups->slice(1) as $section) {
+                $state["{$type}-{$section->id}"] = $this->section($section);
+            }
         }
 
         return sha1(json_encode($state, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    }
+
+    private function section(?ArchiveSection $section): array
+    {
+        return [
+            'genre' => (string) $section?->game_genre,
+            'members' => $section
+                ? $section->members->sortBy('id')->map(fn ($member) => [
+                    $member->id,
+                    (string) $member->pivot->video_url,
+                    (bool) $member->pivot->no_stream,
+                    (bool) $member->pivot->url_expired,
+                    (bool) $member->pivot->members_only,
+                ])->values()->all()
+                : [],
+        ];
     }
 }

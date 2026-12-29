@@ -343,7 +343,8 @@ for r in sorted(targets, key=lambda r: r["_start"]):
         dropped = sorted(set(dropped) | set(unmatched))
         reasons.append("同じ日の他の人の概要欄に無いので外した: " + "、".join(unmatched))
 
-    # 同じ区切りに、人数の多い別の組がある（別ゲーム）。旧DBは1区切り1ゲームなので、少ない組は登録しない（設計書5章）
+    # 同じ区切りに、人数の多い別の組がある（別ゲーム）。旧DBは1区切り1ゲームなので、少ない組は登録しない（設計書5章）。
+    # 2次会だけは組ごとに枠を分けられるので、2組目に入れるかを人が決める（設計書11.24）
     my_section = section_for(r["推定配信日"], r["_start"])[0]
     # 別の組 = 自分の組に入っておらず、参加者欄に自分が無く、その欄と自分の組の重なりが半分未満の配信。
     # （参加者欄は抜けがあるので、欄が自分の組と大きく重なるなら同じ組の書き漏れとみなす）
@@ -355,7 +356,8 @@ for r in sorted(targets, key=lambda r: r["_start"]):
               and not (TEAM_EVENT_WORD in r["タイトル"] or TEAM_EVENT_WORD in s["タイトル"])]
     bigger = max((len(s["_names"]) + 1 for s in rivals), default=0)
     if bigger > len(participants):
-        flags.append(f"同じ枠に人数の多い別の組がある（参加者欄に{bigger}人。少ない組は登録しない）")
+        what = "2組目に入れるか確認" if my_section == "2次会" else "少ない組は登録しない"
+        flags.append(f"同じ枠に人数の多い別の組がある（参加者欄に{bigger}人。{what}）")
 
     if not own and not named_me:
         if not ov:

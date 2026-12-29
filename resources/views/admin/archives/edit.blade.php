@@ -129,12 +129,23 @@
                 <div class="p-4">動画URL</div>
             </div>
 
-            @foreach($sectionConfigs as $type => $label)
+            @foreach($sectionRows as $key => $row)
                 @php
-                    $section = $sectionsByType[$type];
+                    ['type' => $type, 'label' => $label, 'section' => $section] = $row;
+                    // これから足す組（設計書11.24）は、ボタンを押すまで出さない。保存でエラーになって戻ったときは出しておく
+                    $isHiddenRow = $row['is_new'] && !old("sections.$key.genre");
                 @endphp
 
-                <div class="grid grid-cols-4 border-t border-gray-300">
+                @if($row['is_new'])
+                    <div id="{{ $key }}-add-box" class="border-t border-gray-300 px-5 py-3" @if(!$isHiddenRow) style="display: none" @endif>
+                        <button type="button" class="add-group-btn rounded-lg border border-indigo-400 px-3 py-1 text-sm font-bold text-indigo-700 hover:bg-indigo-50" data-key="{{ $key }}">
+                            ＋ {{ $row['type_label'] }}にもう1組足す
+                        </button>
+                        <span class="ml-2 text-xs text-gray-500">同じ時間に別のゲームをしていた組を、分けて登録します</span>
+                    </div>
+                @endif
+
+                <div id="{{ $key }}-section-row" class="grid grid-cols-4 border-t border-gray-300" @if($isHiddenRow) style="display: none" @endif>
                     <div class="border-r border-gray-300 p-5 font-bold text-gray-800">
                         {{ $label }}
                         <p class="mt-1 text-xs font-normal text-gray-500">{{ \App\Services\Archive\SectionTimeWindows::windowLabel($type) }}</p>
@@ -143,10 +154,20 @@
                             $sectionCandidates = collect($candidatesForJs[$type] ?? [])->where('status', '!=', 'rejected');
                             $sectionPending = $sectionCandidates->where('status', 'pending')->count();
                         @endphp
-                        @if($sectionCandidates->isNotEmpty())
+                        @if($row['is_new'])
+                            <button type="button" class="cancel-group-btn mt-3 rounded-lg border border-gray-300 px-3 py-1 text-xs font-bold text-gray-600 hover:bg-gray-50" data-key="{{ $key }}">
+                                この組をやめる
+                            </button>
+                        @elseif($row['number'] === 1 && $archive->isSplit($type))
+                            <p class="mt-2 text-xs font-normal text-gray-500">組が分かれている日は、候補やゲームを自動では入れません。候補を入れるときに、どちらの組かを選んでください。</p>
+                        @elseif($row['number'] > 1)
+                            <p class="mt-2 text-xs font-normal text-gray-500">参加者を全員外して保存すると、この組は消えます。</p>
+                        @endif
+                        {{-- 候補は種類ごとに1か所（1組目）に出す。どの組に入れるかはポップアップで選ぶ --}}
+                        @if($row['number'] === 1 && $sectionCandidates->isNotEmpty())
                             <button type="button"
                                     class="candidate-open-btn mt-3 block w-full rounded-lg border px-3 py-2 text-left text-xs font-bold {{ $sectionPending ? 'border-indigo-400 bg-indigo-50 text-indigo-700 hover:bg-indigo-100' : 'border-gray-300 text-gray-500 hover:bg-gray-50' }}"
-                                    data-group="{{ $type }}" data-label="{{ $label }}" data-prefix="候補">
+                                    data-group="{{ $type }}" data-label="{{ $row['type_label'] }}" data-prefix="候補">
                                 候補 {{ $sectionCandidates->count() }}件@if($sectionPending)<br>（未判定 {{ $sectionPending }}）@endif
                             </button>
                         @endif
@@ -154,14 +175,14 @@
 
                     <div class="border-r border-gray-300 p-5">
                         @php
-                            $selectedGenre = old("sections.$type.genre", $section->game_genre);
+                            $selectedGenre = old("sections.$key.genre", $section->game_genre);
                         @endphp
 
                         <label class="mb-2 block text-sm font-medium text-gray-700">{{ $label }}のゲーム</label>
                         {{-- 検索して選ぶ・無ければその場で登録（設計書11.6） --}}
                         @include('admin.archives.partials.game-picker', [
-                            'id' => "{$type}-genre-select",
-                            'name' => "sections[{$type}][genre]",
+                            'id' => "{$key}-genre-select",
+                            'name' => "sections[{$key}][genre]",
                             'value' => $selectedGenre,
                             'current' => $section->game_genre,
                         ])
@@ -173,25 +194,25 @@
                         <div class="relative">
                             <input
                                 type="text"
-                                id="{{ $type }}-member-search"
+                                id="{{ $key }}-member-search"
                                 class="w-full rounded-lg border border-gray-300 px-3 py-2"
                                 placeholder="参加者名で検索"
                                 autocomplete="off"
                             >
 
                             <div
-                                id="{{ $type }}-member-suggestions"
+                                id="{{ $key }}-member-suggestions"
                                 class="absolute z-10 mt-1 hidden w-full rounded-lg border border-gray-200 bg-white shadow"
                             ></div>
                         </div>
 
-                        <div id="{{ $type }}-member-tags" class="mt-3 space-y-2"></div>
-                        <div id="{{ $type }}-member-hidden-inputs"></div>
+                        <div id="{{ $key }}-member-tags" class="mt-3 space-y-2"></div>
+                        <div id="{{ $key }}-member-hidden-inputs"></div>
                     </div>
 
                     <div class="p-5">
                         <label class="mb-2 block text-sm font-medium text-gray-700">{{ $label }}の動画URL</label>
-                        <div id="{{ $type }}-member-url-inputs" class="space-y-3"></div>
+                        <div id="{{ $key }}-member-url-inputs" class="space-y-3"></div>
                     </div>
                 </div>
             @endforeach
@@ -309,7 +330,7 @@
     $archiveMemberDataForJs = [
         'allMembers' => $allMembersForJs,
         'sections' => $initialSectionMembersForJs,
-        'sectionTypes' => array_keys($sectionConfigs),
+        'sectionRows' => $sectionRows->map(fn (array $row, string $key) => ['key' => $key] + collect($row)->except('section')->all())->values(),
         'videoTimesUrl' => route('admin.archives.video-times', ['date' => $date]),
         'markAbsentUrl' => route('admin.archives.mark-absent', ['date' => $date]),
         'removeMemberUrl' => route('admin.archives.remove-member', ['date' => $date]),
@@ -567,6 +588,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 const member = selectedMembers[removeButton.dataset.id];
                 if (!member) return;
 
+                // まだ保存していない組（設計書11.24）は、画面から外すだけ。DBには何も無い
+                if (config.isNew) {
+                    delete selectedMembers[removeButton.dataset.id];
+                    renderSelectedMembers();
+                    return;
+                }
+
                 removeButton.disabled = true;
 
                 const csrfToken = document.querySelector('input[name="_token"]').value;
@@ -580,6 +608,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     },
                     body: JSON.stringify({
                         section_type: config.sectionType,
+                        section_key: config.sectionKey,
                         member_id: removeButton.dataset.id,
                     }),
                 })
@@ -624,6 +653,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 },
                 body: JSON.stringify({
                     section_type: config.sectionType,
+                    section_key: config.sectionKey,
                     member_id: absentButton.dataset.id,
                 }),
             })
@@ -804,21 +834,27 @@ document.addEventListener('DOMContentLoaded', function () {
 
         renderSelectedMembers();
 
-        return { addMembers };
+        return {
+            addMembers,
+            memberCount: () => Object.keys(selectedMembers).length,
+            clear() { selectedMembers = {}; renderSelectedMembers(); },
+        };
     }
 
     const sectionControllers = {};
 
-    archiveMemberData.sectionTypes.forEach(type => {
-        sectionControllers[type] = setupMemberSelector({
-            searchId: `${type}-member-search`,
-            suggestionsId: `${type}-member-suggestions`,
-            tagsId: `${type}-member-tags`,
-            hiddenInputsId: `${type}-member-hidden-inputs`,
-            urlInputsId: `${type}-member-url-inputs`,
-            inputName: `sections[${type}][members]`,
-            initialMembers: archiveMemberData.sections[type] ?? [],
+    archiveMemberData.sectionRows.forEach(({ key, type, is_new: isNew }) => {
+        sectionControllers[key] = setupMemberSelector({
+            searchId: `${key}-member-search`,
+            suggestionsId: `${key}-member-suggestions`,
+            tagsId: `${key}-member-tags`,
+            hiddenInputsId: `${key}-member-hidden-inputs`,
+            urlInputsId: `${key}-member-url-inputs`,
+            inputName: `sections[${key}][members]`,
+            initialMembers: archiveMemberData.sections[key] ?? [],
             sectionType: type,
+            sectionKey: key,
+            isNew,
             markAbsentUrl: archiveMemberData.markAbsentUrl,
             removeMemberUrl: archiveMemberData.removeMemberUrl,
             extractFromVideoUrl: archiveMemberData.extractFromVideoUrl,
@@ -828,6 +864,63 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 候補ポップアップ（下の別スクリプト）から参加者欄に追加するために公開する
     window.archiveSectionControllers = sectionControllers;
+
+    // ---- 組ごとに分ける（設計書11.24） ----
+    const genreInput = key => document.querySelector(`input[name="sections[${key}][genre]"]`);
+    const isRowOpen = key => document.getElementById(`${key}-section-row`).style.display !== 'none';
+
+    // その種類の枠のうち、画面に出ている組。候補ポップアップの「入れる枠」でも使う
+    window.archiveOpenGroups = type => archiveMemberData.sectionRows
+        .filter(row => row.type === type && isRowOpen(row.key))
+        .map(row => ({ ...row, game: genreInput(row.key).value.trim(), count: sectionControllers[row.key].memberCount() }));
+
+    function toggleNewGroup(key, open) {
+        document.getElementById(`${key}-section-row`).style.display = open ? '' : 'none';
+        document.getElementById(`${key}-add-box`).style.display = open ? 'none' : '';
+    }
+
+    document.querySelectorAll('.add-group-btn').forEach(button => {
+        button.addEventListener('click', () => toggleNewGroup(button.dataset.key, true));
+    });
+
+    document.querySelectorAll('.cancel-group-btn').forEach(button => {
+        button.addEventListener('click', () => {
+            const key = button.dataset.key;
+            if (sectionControllers[key].memberCount() && !confirm('この組に入れた参加者を画面から消します。よろしいですか？（まだ保存していません）')) return;
+            sectionControllers[key].clear();
+            genreInput(key).value = '';
+            genreInput(key).dispatchEvent(new Event('blur')); // ゲーム欄の印を消す
+            toggleNewGroup(key, false);
+            document.dispatchEvent(new CustomEvent('group-cancelled', { detail: { key } }));
+        });
+    });
+
+    // 保存でエラーになると入れた参加者が画面から消えるので、送る前に確かめる（同じ確認はサーバーでもする）
+    function groupProblem() {
+        const normalize = s => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+        for (const type of new Set(archiveMemberData.sectionRows.filter(row => row.is_new).map(row => row.type))) {
+            const seen = new Set();
+            for (const group of window.archiveOpenGroups(type)) {
+                if (group.number > 1) {
+                    if (!group.count && group.is_new && group.game) return `${group.type_label}（${group.number}組目）に参加者がいません。参加者を足すか、「この組をやめる」を押してください。`;
+                    if (!group.count) continue; // 新しい組なら何もしない。登録済みの組なら保存で消える
+                    if (!group.game) return `${group.type_label}（${group.number}組目）のゲームを入れてください。組はゲーム欄で見分けます。`;
+                }
+                if (!group.game) continue;
+                if (seen.has(normalize(group.game))) return `${group.type_label}の組が、どちらも「${group.game}」になっています。同じゲームなら1つの組にまとめてください。`;
+                seen.add(normalize(group.game));
+            }
+        }
+        return null;
+    }
+
+    document.getElementById('loaded-fingerprint-input').form.addEventListener('submit', e => {
+        if (e.submitter?.hasAttribute('formaction')) return; // 「ゲーム自動入力」は、この画面の内容を保存しない
+        const problem = groupProblem();
+        if (!problem) return;
+        e.preventDefault();
+        alert(problem);
+    });
 
     // ゲーム欄は partials/game-picker.blade.php（設計書11.6）
 
@@ -1105,13 +1198,24 @@ document.addEventListener('DOMContentLoaded', function () {
         return { message: `${target.label} — ${parts.join('。')}（「保存する」で承認）` };
     }
 
+    // 「入れる枠」の名前。組が分かれている枠は「2次会（マリオカート）」のように、今のゲーム欄の名前を付ける（設計書11.24）
+    const sectionTargets = () => Object.fromEntries(Object.keys(data.sectionLabels).flatMap(type => {
+        const groups = window.archiveOpenGroups(type);
+        return groups.map(g => [g.key, groups.length > 1 ? `${g.type_label}（${g.game || `${g.number}組目`}）` : g.type_label]);
+    }));
+
     const popup = window.createCandidateDialog({
         statusUrlTemplate: data.candidateStatusUrlTemplate,
         sectionLabels: data.sectionLabels,
-        targetLabels: { ...data.sectionLabels, ...Object.fromEntries((data.specialTargets || []).map(t => [t.key, t.label])) },
+        // 組を足したりゲームを変えたりすると変わるので、開くたびに作る
+        get targetLabels() {
+            return { ...sectionTargets(), ...Object.fromEntries((data.specialTargets || []).map(t => [t.key, t.label])) };
+        },
+        mustChooseTarget: type => type in data.sectionLabels && window.archiveOpenGroups(type).length > 1,
         saveLabel: '保存する',
         isQueued,
         put(candidate, members, targetType) {
+            if (!targetType) return { message: '「入れる枠」で、どの組に入れるかを選んでください' };
             const isSpecial = targetType in specialTargets;
             const controller = window.archiveSectionControllers?.[targetType];
             if (!isSpecial && !controller) return null;
@@ -1119,7 +1223,7 @@ document.addEventListener('DOMContentLoaded', function () {
             approve(candidate.id);
             if (isSpecial) return putSpecial(targetType, candidate, members);
             controller.addMembers(members);
-            return `${data.sectionLabels[targetType]}の参加者欄`;
+            return `${sectionTargets()[targetType]}の参加者欄`;
         },
         onChange: () => refreshButton(openGroup),
     });
@@ -1166,6 +1270,13 @@ document.addEventListener('DOMContentLoaded', function () {
         input.addEventListener('input', unmark);
         input.addEventListener('change', unmark);
         autofilledGames[type] = () => { input.value = ''; unmark(); };
+    });
+
+    // 足すのをやめた組にだけ入れていた候補は、承認もやめる（設計書11.24）
+    document.addEventListener('group-cancelled', e => {
+        Object.entries(putTargets).forEach(([id, targets]) => {
+            if (targets.delete(e.detail.key) && !targets.size) approvedInputs.querySelector(`input[value="${id}"]`)?.remove();
+        });
     });
 
     document.addEventListener('autofill-removed', e => {

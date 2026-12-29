@@ -46,7 +46,7 @@ class ArchiveImportController extends Controller
 
         return view('admin.archive-import.index', [
             'sections' => $sections,
-            'sectionTypeLabels' => self::SECTION_TYPE_LABELS,
+            'sectionNames' => $this->sectionNames($sections),
             'members' => $members,
             'games' => $games,
         ]);
@@ -251,8 +251,27 @@ class ArchiveImportController extends Controller
             'sections' => $sections,
             'bulkSections' => $bulkSections,
             'fetchResult' => $fetchResult,
-            'sectionTypeLabels' => self::SECTION_TYPE_LABELS,
+            'sectionNames' => $this->sectionNames($sections),
         ]);
+    }
+
+    /**
+     * 枠の選択肢に出す名前。枠のID => 名前。組が分かれている日（設計書11.24）は、見分けられるようにゲーム名も付ける。
+     *
+     * @return array<int, string>
+     */
+    private function sectionNames(Collection $sections): array
+    {
+        $names = [];
+        foreach ($sections->groupBy(fn (ArchiveSection $s) => "{$s->onedayarchive_id}:{$s->section_type}") as $group) {
+            foreach ($group as $section) {
+                $name = self::SECTION_TYPE_LABELS[$section->section_type] ?? (string) $section->section_title;
+                $isSplit = $group->count() > 1 && in_array($section->section_type, ArchiveSection::GROUPABLE_TYPES, true);
+                $names[$section->id] = $isSplit ? $name . '（' . ($section->game_genre ?: 'ゲーム未設定') . '）' : $name;
+            }
+        }
+
+        return $names;
     }
 
     /**

@@ -52,6 +52,10 @@ const MIN_ROSTER_NAME_MATCHES = 2;
 
 対象日・セクションについて `app/Models/ArchiveSectionAbsentMember` に登録されているメンバーIDは、抽出候補から除外される。詳細は [02-archive-calendar.md](02-archive-calendar.md#急遽不参加-archivesectionabsentmember) を参照。
 
+## 4-1. 組が分かれている2次会は抽出しない（2026-12-29〜、設計書11.24）
+
+同じ日に2次会の区切りが2つ以上あるときは、2次会の結果を空（ゲーム `null`・参加者なし）で返す（`ParticipantComputationService.php:235`）。どの組の人かを決めきれないため。登録済みの参加者は、全部の組を合わせて見る（`ParticipantComputationService.php:199`）。
+
 ## 5. 定型文除去
 
 `app/Services/Archive/DescriptionBoilerplateStripper.php`
@@ -90,7 +94,7 @@ TwitchはVODを配信から約60日でサーバーから自動削除する仕様
 
 ## 9. YouTube候補取得はsearch.listを使わない（2026-10-24〜）
 
-`app/Services/Archive/YoutubeArchiveFetcher.php:68-72`、`app/Services/Archive/ParticipantComputationService.php:865-878`
+`app/Services/Archive/YoutubeArchiveFetcher.php:68-72`、`app/Services/Archive/ParticipantComputationService.php:873-886`
 
 - 「抽出」ボタン（`YoutubeArchiveFetcher::fetchForChannel`）と「公式編集動画」欄の自動入力（`ParticipantComputationService::findOfficialVideoForDate`）は、どちらも `YoutubeMemberArchiveSyncService::fetchChannelUploadVideos()`（`playlistItems.list`、1ユニット/回・10,000ユニット/日枠）を使う。
 - 従来は `search.list`（100ユニット/回・実質1日100回上限）ベースの `searchChannelVideosByDate()` を使っていたが、この上限がすぐ枯渇するため廃止した（同メソッドは削除済み）。

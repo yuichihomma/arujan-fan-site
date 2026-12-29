@@ -25,7 +25,9 @@ use App\Services\YoutubeMemberArchiveSyncService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AdminArchiveController extends Controller
@@ -187,20 +189,7 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         $archive->setRelation('sections', collect());
     }
 
-    $sectionsByType = collect(self::SECTION_CONFIGS)
-        ->mapWithKeys(function (string $label, string $type) use ($archive) {
-            $section = $archive->sections->firstWhere('section_type', $type) ?? new ArchiveSection([
-                'section_type' => $type,
-                'game_genre' => '',
-                'section_title' => $label,
-            ]);
-
-            if (!$section->exists) {
-                $section->setRelation('members', collect());
-            }
-
-            return [$type => $section];
-        });
+    $sectionRows = $this->sectionRows($archive);
 
     $members = Member::orderBy('name')->get();
     $games = Game::orderBy('name')->get();
@@ -211,8 +200,8 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         'name' => $member->name,
     ])->values();
 
-    $initialSectionMembersForJs = $sectionsByType->map(function (ArchiveSection $section) {
-        return $section->members->map(fn ($member) => [
+    $initialSectionMembersForJs = $sectionRows->map(function (array $row) {
+        return $row['section']->members->map(fn ($member) => [
             'id' => $member->id,
             'name' => $member->name,
             'video_url' => $member->pivot->video_url ?? '',
@@ -244,7 +233,7 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         'autofillGamesForJs',
         'officialCandidatesForJs',
         'archive',
-        'sectionsByType',
+        'sectionRows',
         'members',
         'games',
         'allMembersForJs',
@@ -257,6 +246,44 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         'loadedFingerprint' => app(DayEditFingerprint::class)->forDate($date),
     ]);
 }
+
+    /**
+     * 日別編集画面の行。キーは送信名 sections[キー] と欄のIDに使う（設計書11.24）。
+     * 1組目は「secondary」、2組目からは「secondary-枠のID」、これから足す組は「secondary-new」。
+     *
+     * @return Collection<string, array{type: string, type_label: string, label: string, number: int, is_new: bool, section: ArchiveSection}>
+     */
+    private function sectionRows(Onedayarchive $archive): Collection
+    {
+        $rows = collect();
+        $blank = fn (string $type, string $label) => (new ArchiveSection([
+            'section_type' => $type,
+            'game_genre' => '',
+            'section_title' => $label,
+        ]))->setRelation('members', collect());
+        $add = fn (string $key, string $type, int $number, bool $isNew, ArchiveSection $section) => $rows->put($key, [
+            'type' => $type,
+            'type_label' => self::SECTION_CONFIGS[$type],
+            'label' => self::SECTION_CONFIGS[$type] . ($number > 1 || $archive->isSplit($type) ? "（{$number}組目）" : ''),
+            'number' => $number,
+            'is_new' => $isNew,
+            'section' => $section,
+        ]);
+
+        foreach (self::SECTION_CONFIGS as $type => $label) {
+            $groups = $archive->groupsOf($type);
+            $add($type, $type, 1, false, $groups->first() ?? $blank($type, $label));
+
+            if (in_array($type, ArchiveSection::GROUPABLE_TYPES, true)) {
+                foreach ($groups->slice(1) as $i => $section) {
+                    $add("{$type}-{$section->id}", $type, $i + 1, false, $section);
+                }
+                $add("{$type}-new", $type, max($groups->count(), 1) + 1, true, $blank($type, $label));
+            }
+        }
+
+        return $rows;
+    }
 
     public function update(Request $request, string $date, SpecialSeriesService $specialSeriesService, DayEditFingerprint $fingerprint)
     {
@@ -296,16 +323,16 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         ]);
 
         // ゲーム欄は、登録済みのゲームか未設定だけ保存できる（設計書11.6）。今の値から変えていないものは通す
-        $currentGenres = Onedayarchive::where('event_date', $date)->first()
-            ?->sections()->pluck('game_genre', 'section_type') ?? collect();
+        $existingArchive = Onedayarchive::with('sections')->where('event_date', $date)->first();
         foreach (array_keys(self::SECTION_CONFIGS) as $type) {
             $genre = $validated['sections'][$type]['genre'] ?? '';
-            if (!Game::isSelectableName($genre, $currentGenres[$type] ?? null)) {
+            if (!Game::isSelectableName($genre, $existingArchive?->groupsOf($type)->first()?->game_genre)) {
                 throw ValidationException::withMessages([
                     "sections.$type.genre" => self::SECTION_CONFIGS[$type] . "のゲーム「{$genre}」は登録されていません。一覧から選ぶか、新しいゲームとして登録してください。",
                 ]);
             }
         }
+        $extraGroups = $this->resolveExtraGroups($validated['sections'] ?? [], $existingArchive);
 
         $specialEntries = $this->resolveSpecialEntries($validated['special_entries'] ?? [], $date);
 
@@ -335,6 +362,18 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             );
 
             $this->syncSectionMembers($section, $validated['sections'][$type]['members'] ?? []);
+        }
+
+        // 2組目から（設計書11.24）。参加者を全員外した組は、枠ごと消す
+        foreach ($extraGroups as $group) {
+            if (!$group['members']) {
+                $group['section']->delete();
+                continue;
+            }
+            $values = ['section_type' => $group['type'], 'game_genre' => $group['genre'], 'section_title' => self::SECTION_CONFIGS[$group['type']]];
+            $section = $group['section'] ?? $archive->sections()->make();
+            $section->fill($values)->save();
+            $this->syncSectionMembers($section, $group['members']);
         }
 
         foreach ($specialEntries as [$target, $urls]) {
@@ -394,6 +433,13 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             $gameGenre = $gameGenreInference->inferFromVideos($videos);
 
             if (!$gameGenre || $section->game_genre === $gameGenre) {
+                continue;
+            }
+
+            // 同じ日のほかの組と同じゲームにはしない（設計書11.24）
+            if (in_array($section->section_type, ArchiveSection::GROUPABLE_TYPES, true)
+                && $archive->groupsOf($section->section_type)->contains(fn (ArchiveSection $other) => $other->id !== $section->id
+                    && Game::normalizeName((string) $other->game_genre) === Game::normalizeName($gameGenre))) {
                 continue;
             }
 
@@ -532,8 +578,11 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         $validated = $request->validate([
             'section_type' => ['required', 'string', 'in:' . implode(',', array_keys(self::SECTION_CONFIGS))],
             'member_id' => ['required', 'integer', 'exists:members,id'],
+            'section_key' => ['nullable', 'string'],
         ]);
 
+        // 押した組の人だけを外す。見つからなければ何も変えない（設計書11.24）
+        $section = $this->sectionForKey($date, $validated['section_type'], $validated['section_key'] ?? null);
         $before = $fingerprint->forDate($date);
 
         ArchiveSectionAbsentMember::firstOrCreate([
@@ -542,8 +591,6 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
             'member_id' => $validated['member_id'],
         ]);
 
-        $archive = Onedayarchive::where('event_date', $date)->first();
-        $section = $archive?->sections->firstWhere('section_type', $validated['section_type']);
         $section?->members()->detach($validated['member_id']);
 
         // この画面からの変更なので、画面が持っているしるしも新しくする（設計書11.20）
@@ -560,16 +607,108 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         $validated = $request->validate([
             'section_type' => ['required', 'string', 'in:' . implode(',', array_keys(self::SECTION_CONFIGS))],
             'member_id' => ['required', 'integer', 'exists:members,id'],
+            'section_key' => ['nullable', 'string'],
         ]);
 
+        // 押した組の人だけを外す。見つからなければ何も変えない（設計書11.24）
+        $section = $this->sectionForKey($date, $validated['section_type'], $validated['section_key'] ?? null);
         $before = $fingerprint->forDate($date);
 
-        $archive = Onedayarchive::where('event_date', $date)->first();
-        $section = $archive?->sections->firstWhere('section_type', $validated['section_type']);
         $section?->members()->detach($validated['member_id']);
 
         // この画面からの変更なので、画面が持っているしるしも新しくする（設計書11.20）
         return response()->json(['ok' => true, 'fingerprint' => ['before' => $before, 'after' => $fingerprint->forDate($date)]]);
+    }
+
+    /**
+     * 日別編集画面の行のキー（sectionRows()）が指す枠。まだ保存していない組なら null。
+     */
+    private function sectionForKey(string $date, string $type, ?string $key): ?ArchiveSection
+    {
+        $groups = Onedayarchive::with('sections')->where('event_date', $date)->first()?->groupsOf($type) ?? collect();
+
+        if ($key === null || $key === $type) {
+            return $groups->first();
+        }
+
+        if ($key === "{$type}-new") {
+            return null;
+        }
+
+        return $groups->first(fn (ArchiveSection $section) => "{$type}-{$section->id}" === $key) ?? abort(404);
+    }
+
+    /**
+     * 送られてきた2組目からの分を確かめる（設計書11.24）。1つでもおかしければ何も保存しない。
+     * section が null なら新しい組、members が空なら枠ごと消す組。
+     *
+     * @return array<int, array{type: string, section: ?ArchiveSection, genre: string, members: array}>
+     */
+    private function resolveExtraGroups(array $input, ?Onedayarchive $archive): array
+    {
+        $fail = fn (string $key, string $message) => throw ValidationException::withMessages(["sections.{$key}.genre" => $message]);
+        $resolved = [];
+        // 種類 => [枠のIDか新しい組のキー => ゲーム]。送られてこなかった組は、今の値のまま比べる
+        $genres = [];
+
+        foreach (ArchiveSection::GROUPABLE_TYPES as $type) {
+            $genres[$type] = ($archive?->groupsOf($type) ?? collect())->slice(1)
+                ->mapWithKeys(fn (ArchiveSection $section) => ["{$type}-{$section->id}" => (string) $section->game_genre])->all();
+            $genres[$type][$type] = (string) ($input[$type]['genre'] ?? '');
+        }
+
+        foreach (array_diff_key($input, self::SECTION_CONFIGS) as $key => $data) {
+            preg_match('/^(.+)-(new|\d+)$/', (string) $key, $m);
+            $type = $m[1] ?? '';
+            if (!in_array($type, ArchiveSection::GROUPABLE_TYPES, true)) {
+                $fail($key, '入れる枠が見つかりません。画面を読み込み直してください。');
+            }
+
+            $groups = $archive?->groupsOf($type) ?? collect();
+            $isNew = $m[2] === 'new';
+            $index = $isNew ? max($groups->count(), 1) : $groups->search(fn (ArchiveSection $section) => $section->id === (int) $m[2]);
+            if (!$index) { // 見つからない（false）か、1組目（0）
+                $fail($key, '入れる組が見つかりません。画面を読み込み直してください。');
+            }
+
+            $section = $isNew ? null : $groups[$index];
+            $label = self::SECTION_CONFIGS[$type] . '（' . ($index + 1) . '組目）';
+            $genre = trim((string) ($data['genre'] ?? ''));
+            $members = $data['members'] ?? [];
+
+            if (!$members) {
+                if ($isNew && $genre !== '') {
+                    $fail($key, "{$label}に参加者がいません。参加者を足すか、「この組をやめる」を押してください。");
+                }
+                if ($section && DB::table('amongus_records')->where('archive_section_id', $section->id)->exists()) {
+                    $fail($key, "{$label}にはAmong Usの成績が登録されているので、参加者を全員外して消すことはできません。");
+                }
+                unset($genres[$type][$key]);
+                if ($section) {
+                    $resolved[] = compact('type', 'section', 'genre', 'members');
+                }
+                continue;
+            }
+
+            if ($genre === '') {
+                $fail($key, "{$label}のゲームを入れてください。組はゲーム欄で見分けます。");
+            }
+            if (!Game::isSelectableName($genre, $section?->game_genre)) {
+                $fail($key, "{$label}のゲーム「{$genre}」は登録されていません。一覧から選ぶか、新しいゲームとして登録してください。");
+            }
+            $genres[$type][$key] = $genre;
+            $resolved[] = compact('type', 'section', 'genre', 'members');
+        }
+
+        foreach ($genres as $type => $list) {
+            $names = array_filter(array_map(fn (string $genre) => Game::normalizeName($genre), $list));
+            if (count($names) !== count(array_unique($names))) {
+                $same = $list[array_key_first(array_diff_key($names, array_unique($names)))];
+                $fail($type, self::SECTION_CONFIGS[$type] . "の組が、どちらも「{$same}」になっています。同じゲームなら1つの組にまとめてください。");
+            }
+        }
+
+        return $resolved;
     }
 
     /**
@@ -697,11 +836,9 @@ for ($day = 1; $day <= $daysInMonth; $day++) {
         ?string $gameGenre,
         string $sectionTitle = ''
     ): ArchiveSection {
-        return ArchiveSection::updateOrCreate(
-            [
-                'onedayarchive_id' => $archive->id,
-                'section_type' => $sectionType,
-            ],
+        // 組が分かれている日（設計書11.24）は、先に登録した1組目を直す（sections() は登録した順）
+        return $archive->sections()->updateOrCreate(
+            ['section_type' => $sectionType],
             [
                 'game_genre' => $gameGenre ?? '',
                 'section_title' => $sectionTitle,

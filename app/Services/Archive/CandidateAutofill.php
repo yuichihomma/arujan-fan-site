@@ -32,6 +32,7 @@ class CandidateAutofill
      * - 同じ区切り・同じ本人の候補（却下以外）が1件だけ（2件以上は人がポップアップで選ぶ）
      * - その枠の区切りがまだ無いときは、上の条件に合う人が2人以上（設計書11.18）。
      *   「配信なし」の日と、特別回が登録済みの日には入れない
+     * - その枠が2つ以上の組に分かれていない（設計書11.24）
      */
     public function forDate(string $date): array
     {
@@ -40,6 +41,8 @@ class CandidateAutofill
             ->whereIn('section_type', self::SECTION_TYPES)
             ->keyBy('section_type');
         $types = $this->allowsNewSections($archive) ? self::SECTION_TYPES : $sections->keys()->all();
+        // 組が分かれている枠は、どの組の人かを題名だけでは決めきれないので入れない（設計書11.24）
+        $types = array_values(array_filter($types, fn (string $type) => !$archive?->isSplit($type)));
         if (!$types) {
             return [];
         }

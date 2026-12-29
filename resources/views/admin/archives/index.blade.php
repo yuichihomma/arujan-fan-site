@@ -189,7 +189,7 @@
                                     'third' => '3次会',
                                     'fourth' => '4次会',
                                 ];
-                                $sectionsByType = $day['archive']->sections->keyBy('section_type');
+                                $sectionsByType = $day['archive']->sections->groupBy('section_type');
                                 // 特別回は同じ日にいくつもあることがある。まとめの企画（設計書11.23）は1つにまとめて企画の数を出す
                                 $specialGroups = $day['archive']->sections
                                     ->filter(fn ($section) => $section->section_type === 'special' && ($section->tournament_name || $section->game_genre))
@@ -218,18 +218,20 @@
 
                                 @foreach ($sectionOrder as $sectionType => $sectionLabel)
                                     @php
-                                        $section = $sectionsByType->get($sectionType);
-                                        $hasContent = $section && $section->game_genre;
+                                        // 組が分かれている日（設計書11.24）は、組の数だけ並べる
+                                        $sectionGames = ($sectionsByType->get($sectionType) ?? collect())->pluck('game_genre')->filter();
                                     @endphp
-                                    @if($hasContent)
+                                    @if($sectionGames->isNotEmpty())
                                         <div class="min-w-0 rounded-md bg-white px-2.5 py-2">
                                             <div class="mb-1 text-[11px] font-semibold leading-none text-gray-500">{{ $sectionLabel }}</div>
-                                            <span
-                                                class="block min-w-0 truncate text-sm font-semibold leading-tight text-gray-800"
-                                                title="{{ $section->game_genre }}"
-                                            >
-                                                {{ $section->game_genre }}
-                                            </span>
+                                            @foreach($sectionGames as $sectionGame)
+                                                <span
+                                                    class="block min-w-0 truncate text-sm font-semibold leading-tight text-gray-800"
+                                                    title="{{ $sectionGame }}"
+                                                >
+                                                    {{ $sectionGame }}
+                                                </span>
+                                            @endforeach
                                         </div>
                                     @endif
                                 @endforeach

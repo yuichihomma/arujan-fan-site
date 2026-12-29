@@ -41,7 +41,7 @@
 
 ## 5. 未入力メンバーのURL探索（`fillMissingUrls()`, `324-356`）
 
-参加者として選択済みで `video_url` が空で、印（上の「参加者の印」）の無いメンバーについて、`ParticipantComputationService::findMemberVideoForDate()` で本人の配信をその日（当日0:00〜翌9:00）の範囲から探す。タイトルか概要欄に**「アルジャン」を含む本人の配信がちょうど1件だけ**見つかれば、そのURLを `needs_review = false` で保存する（`findSingleMemberVideoForDay()`, `app/Services/Archive/ParticipantComputationService.php:558`。`fetchCandidates()` を `$requireArujanTag = true` で呼ぶ）。タグなしの配信は数えない。数える前に、同じ動画（配信サービス＋動画ID、`videoKey()`, `ParticipantComputationService.php:595`）の重なりを除く（2026-12-19から、設計書11.16。`findMemberVideoInWindow()`, `:458` も同じ）。Webリクエスト内で同期実行される（ジョブ化されていない）。人数が多いと1分を超えて画面だけ504になるが、サーバでは最後まで動いて保存される（設計書 未決 #14）。
+参加者として選択済みで `video_url` が空で、印（上の「参加者の印」）の無いメンバーについて、`ParticipantComputationService::findMemberVideoForDate()` で本人の配信をその日（当日0:00〜翌9:00）の範囲から探す。タイトルか概要欄に**「アルジャン」を含む本人の配信がちょうど1件だけ**見つかれば、そのURLを `needs_review = false` で保存する（`findSingleMemberVideoForDay()`, `app/Services/Archive/ParticipantComputationService.php:566`。`fetchCandidates()` を `$requireArujanTag = true` で呼ぶ）。タグなしの配信は数えない。数える前に、同じ動画（配信サービス＋動画ID、`videoKey()`, `ParticipantComputationService.php:603`）の重なりを除く（2026-12-19から、設計書11.16。`findMemberVideoInWindow()`, `:458` も同じ）。Webリクエスト内で同期実行される（ジョブ化されていない）。人数が多いと1分を超えて画面だけ504になるが、サーバでは最後まで動いて保存される（設計書 未決 #14）。
 
 同じ `findSingleMemberVideoForDay()` は、特別回の「この動画から参加者を抽出する」でも使われる。ゲームジャンルが未入力、またはジャンル一致で確定できなかった候補に対する最後の裏付け手段で、条件は上と同じ（タグ付き配信がちょうど1件）。タグを必須にしているのは、概要欄に名前が載っているだけの人の、同じ日の無関係なソロ配信を裏付けと誤認しないため。
 
@@ -50,7 +50,7 @@
 `app/Models/Onedayarchive.php`
 - `hasNonSpecialContent()`（`31-37`）: 特別回以外の `section_type` で、かつ参加者が1人以上いるセクションが存在するか。空セクション（参加者0人）はカウントしない。
 
-以前は `hasSpecialSection()` で「特別回のある日は通常アーカイブ編集画面で編集・保存できない」ようにしていたが、削除された。現在は通常アーカイブ編集画面（`AdminArchiveController::edit()`, `app/Http/Controllers/Admin/AdminArchiveController.php:139-142`）が特別回のある日付でも開けて、特別回編集画面へのボタンを表示する。そのため、**1日に通常アーカイブと特別回が共存しうる**。
+以前は `hasSpecialSection()` で「特別回のある日は通常アーカイブ編集画面で編集・保存できない」ようにしていたが、削除された。現在は通常アーカイブ編集画面（`AdminArchiveController::edit()`, `app/Http/Controllers/Admin/AdminArchiveController.php:141-144`）が特別回のある日付でも開けて、特別回編集画面へのボタンを表示する。そのため、**1日に通常アーカイブと特別回が共存しうる**。
 
 ## 候補ポップアップ
 
@@ -65,13 +65,13 @@
 - まとめの区切りの大会名・ゲームは、まとめの名前・ゲームと同じ。まとめを変えると全部の区切りに反映する（`updateSeries()`, `197`）。ただし企画名のある区切りには、大会名だけ反映してゲームは変えない。ゲームは `Game::isSelectableName` を通す。
 - 参加者を外す（`removeMember()`, `211`）: 区切りが空になったら区切りを消し、その日に区切りが無く、公式配信・公式編集動画のURLも無ければ開催日も消す（`deleteSectionIfEmpty()`, `332`）。
 - まとめに移す（特別回の管理画面の各特別回、`attachSection()` → `moveSectionToSeries()`, `148`）: 既存か新しいまとめを選ぶ。元の区切りをそのまとめの区切りにし（元の日にそのまとめの区切りがすでにあればそちらへ寄せる）、参加者ごとに動画の配信日を調べて別の日の区切りへ移す。pivotの印（URL・要確認・配信なし・URL切れ・メン限）はそのまま移す。配信日が分からない参加者は元の日に残る。
-- 日別編集画面は、その日の特別回（参加者がいるもの）を全部、名前と人数つきで並べる。「特別回の編集画面を開く」は、まとめの区切りなら、まとめの画面のその区切りへ飛ぶ（`resources/views/admin/archives/edit.blade.php:207`）。
+- 日別編集画面は、その日の特別回（参加者がいるもの）を全部、名前と人数つきで並べる。「特別回の編集画面を開く」は、まとめの区切りなら、まとめの画面のその区切りへ飛ぶ（`resources/views/admin/archives/edit.blade.php:228`）。
 
 ### 企画ごとの区切り（設計書11.23、2026-12-27〜）
 
 24時間リレーのように、同じ日に企画と出演者が何度も替わるときに使う。
 
-- 企画名は `archive_sections.section_title` に入れる（列は増やしていない）。空と「特別回」は企画名なし（`ArchiveSection::programName()`, `app/Models/ArchiveSection.php:37`）。企画名があるのは、まとめの区切り（`special_series_id` あり）だけ。
+- 企画名は `archive_sections.section_title` に入れる（列は増やしていない）。空と「特別回」は企画名なし（`ArchiveSection::programName()`, `app/Models/ArchiveSection.php:40`）。企画名があるのは、まとめの区切り（`special_series_id` あり）だけ。
 - 同じまとめ・同じ日でも、企画名が違えば別の区切りになる。同じ人が別の企画にそれぞれの動画で入れる。企画名はDBではなくPHPで比べる（DBの比較は「ハ」と「バ」などを同じとみなすことがあるため。`findSection()`, `266`）。
 - 企画名を入れて登録すると、全員が同じ日に入る（`programDate()`, `91`）。日付は、入れた日付 → 登録済みの企画の日 → 一番早い動画の配信日、の順に決める。日付が2つ以上ある・日付が分からない・同じ人が2行ある、のどれかなら何も保存しない。
 - ゲームは企画ごとに持つ。登録のときのゲームは、企画を新しく作るときだけ使い、登録済みの企画のゲームは変えない。企画名が無いのにゲームだけ入れるとエラー（`validateProgram()`, `AdminSpecialSeriesController.php:181`）。

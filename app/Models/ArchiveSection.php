@@ -9,6 +9,9 @@ class ArchiveSection extends Model
     /** 企画名の無い特別回の section_title */
     public const SPECIAL_TITLE = '特別回';
 
+    /** 同じ日に、別のゲームをした組ごとに枠を分けられる種類（設計書11.24） */
+    public const GROUPABLE_TYPES = ['secondary'];
+
     protected $fillable = [
         'onedayarchive_id',
         'section_type',

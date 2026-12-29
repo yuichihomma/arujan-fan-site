@@ -518,6 +518,13 @@ Artisan::command('youtube:sync-hashtag-archives
                 }
 
                 $existingArchive = Onedayarchive::where('event_date', $date)->first();
+
+                // 組が分かれている枠は、どの組の人かを決めきれないので飛ばす（設計書11.24）
+                if ($existingArchive?->isSplit($sectionType)) {
+                    $skipped++;
+                    continue;
+                }
+
                 $existingSection = $existingArchive?->sections()->where('section_type', $sectionType)->first();
 
                 // ルール: アルジャンのメインメンバーが2人以上確定していないセクションは
@@ -735,6 +742,20 @@ Artisan::command('archives:import-design-sheet
                     $archive->official_video_url = $archive->official_video_url ?? '';
                     $archive->thumbnail_url = $archive->thumbnail_url ?? '';
                     $archive->description = $archive->description ?? '';
+
+                    // 組が分かれている枠は、どの組の人かを決めきれないので飛ばす（設計書11.24）
+                    if ($archive->exists && $archive->isSplit($sectionType)) {
+                        $isRegistered = $archive->groupsOf($sectionType)->contains(fn (ArchiveSection $s) => $s->members()
+                            ->where('members.id', $member->id)->wherePivot('video_url', $row['url'])->exists());
+
+                        if ($isRegistered) {
+                            $alreadyOk++;
+                        } else {
+                            $conflicts++;
+                            $this->warn(sprintf('  [要確認] %s %s(%s): 組が分かれている日なので飛ばしました / シート=%s', $row['event_date'], $member->name, $sectionType, $row['url']));
+                        }
+                        continue;
+                    }
 
                     $section = $archive->exists
                         ? ArchiveSection::firstOrNew([

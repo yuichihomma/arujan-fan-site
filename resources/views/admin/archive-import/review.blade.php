@@ -121,7 +121,7 @@
                     @foreach ($bulkSections->sortByDesc(fn ($section) => $section->onedayarchive->event_date) as $section)
                         <option value="{{ $section->id }}" @selected(($fetchResult['section_id'] ?? null) == $section->id)>
                             {{ \Carbon\Carbon::parse($section->onedayarchive->event_date)->toDateString() }}
-                            {{ $sectionTypeLabels[$section->section_type] ?? $section->section_title }}
+                            {{ $sectionNames[$section->id] }}
                         </option>
                     @endforeach
                 </select>
@@ -176,7 +176,7 @@
                                                 <select name="section_id" class="rounded-lg border border-gray-300 px-2 py-1">
                                                     @foreach ($candidateSections as $section)
                                                         <option value="{{ $section->id }}">
-                                                            {{ $sectionTypeLabels[$section->section_type] ?? $section->section_title }}
+                                                            {{ $sectionNames[$section->id] }}
                                                         </option>
                                                     @endforeach
                                                 </select>

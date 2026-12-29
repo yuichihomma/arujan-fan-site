@@ -190,13 +190,15 @@ class ParticipantComputationService
         // 前の区分で参加確定済みのメンバーを起点に、延長配信（ルールA）とタグ無し新規配信（ルールB）で補完する。
         // 保存済みセクションの参加者（人間が確定させた分）も起点に含めることで、
         // 手動で参加者を登録した後の再抽出でもURL・ジャンルの補完が効くようにする。
-        $savedMemberIdsByType = ArchiveSection::query()
+        $savedSectionsByType = ArchiveSection::query()
             ->whereHas('onedayarchive', fn ($query) => $query->whereDate('event_date', $eventDayStart->toDateString()))
             ->with('members:members.id')
             ->get()
-            ->mapWithKeys(fn (ArchiveSection $section) => [
-                $section->section_type => $section->members->pluck('id')->map(fn ($id) => (int) $id)->all(),
-            ]);
+            ->groupBy('section_type');
+        // 組が分かれている枠（設計書11.24）は、全部の組の参加者を合わせる
+        $savedMemberIdsByType = $savedSectionsByType->map(fn (Collection $sections) => $sections
+            ->flatMap(fn (ArchiveSection $section) => $section->members->pluck('id'))
+            ->map(fn ($id) => (int) $id)->unique()->values()->all());
 
         // メインメンバー（STEP 1で解決済み）は、その日の全区分のURLを既にDBから読み込み済みのため、
         // 延長配信・タグ無し新規配信の補完探索（fetchUntaggedCandidatesの追加API呼び出し）からは除外する。
@@ -229,6 +231,12 @@ class ParticipantComputationService
         $result = [];
 
         foreach (array_keys(SectionTimeWindows::WINDOWS_MINUTES) as $type) {
+            // 組が分かれている枠は、どの組の人かを決めきれないので結果を出さない（設計書11.24）
+            if (in_array($type, ArchiveSection::GROUPABLE_TYPES, true) && ($savedSectionsByType->get($type)?->count() ?? 0) > 1) {
+                $result[$type] = ['genre' => null, 'members' => []];
+                continue;
+            }
+
             $memberIds = array_diff(
                 array_keys($sectionMemberIds[$type] ?? []),
                 $absentMemberIdsByType->get($type, [])

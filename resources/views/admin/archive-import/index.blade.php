@@ -53,7 +53,7 @@
                             @foreach ($sections as $section)
                                 <option value="{{ $section->id }}" data-date="{{ \Carbon\Carbon::parse($section->onedayarchive->event_date)->toDateString() }}">
                                     {{ \Carbon\Carbon::parse($section->onedayarchive->event_date)->toDateString() }}
-                                    {{ $sectionTypeLabels[$section->section_type] ?? $section->section_title }}
+                                    {{ $sectionNames[$section->id] }}
                                     （{{ $section->members->count() }}人）
                                 </option>
                             @endforeach

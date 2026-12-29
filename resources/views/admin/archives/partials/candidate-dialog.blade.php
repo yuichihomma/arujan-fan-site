@@ -20,6 +20,7 @@
  *   statusUrlTemplate  却下・保留・未判定に戻すの保存先。__DATE__ と __ID__ を置き換える
  *   sectionLabels      { pre: '0次会', ... }。groupBySection の見出しと、targetLabels が無いときの名前に使う
  *   targetLabels       「入れる枠」の選択肢 { type: label }。無ければ選択欄を出さない
+ *   mustChooseTarget(type)  true なら「入れる枠」を決めておかず、人に選んでもらう（組が分かれている枠。設計書11.24）
  *   groupBySection     true なら推定枠ごとに見出しを分けて並べる
  *   saveLabel          「保存する」など、承認になるボタンの名前
  *   put(candidate, members, targetType)  「フォームに入れる」。入れた先の説明を返す（入れられなければ null）。
@@ -146,6 +147,11 @@ window.createCandidateDialog = function (options) {
                 target.append(o);
             });
             if (!options.targetLabels[candidate.section_type]) target.value = 'primary';
+            if (options.mustChooseTarget?.(candidate.section_type)) {
+                const o = el('option', null, '組を選んでください'); o.value = '';
+                target.prepend(o);
+                target.value = '';
+            }
             const targetLabel = el('label', 'flex items-center gap-2 text-xs text-gray-600', '入れる枠');
             targetLabel.append(target);
             info.append(targetLabel);

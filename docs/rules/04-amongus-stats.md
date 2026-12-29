@@ -35,7 +35,7 @@ AmongusAnalysisDraft（ArchiveSection・Memberを参照するだけの独立ス�
 
 ## 3. 解析結果確認画面
 
-Laravelコマンド `amongus:analyze-primary-videos`（`routes/console.php:999-1164`）:
+Laravelコマンド `amongus:analyze-primary-videos`（`routes/console.php:1020-1185`）:
 - 対象は `section_type=primary` かつ `game_genre='Among Us'` のセクションで、メンバーの `video_url` が登録されているもののみ（`1008-1012`）。0次会・2次会・3次会・特別回・Among Us以外のゲームは対象外（設計方針は `docs/amongus-analysis-draft-design.md` にも明記）。
 - `scripts/amongus/analyze_video.py` を `Process` 経由で実行し、結果を `status='pending'` で `amongus_analysis_drafts` にupsert。スクリプト失敗時もプレースホルダのpendingドラフトを作成する（`makePendingAmongusAnalysisDraftRows`, `1216-1241`、confidence=0）。
 
